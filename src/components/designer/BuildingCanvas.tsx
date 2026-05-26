@@ -365,8 +365,13 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
 };
 
 export const BuildingCanvas: React.FC = () => {
-  const { project, addFloor, addElementToFloor } = useOfferDesignerStore();
+  const { project, addFloor, addElementToFloor, updateGroundLine } = useOfferDesignerStore();
   const [activeQuickAdd, setActiveQuickAdd] = useState<{ floorId: string; x: number; y: number } | null>(null);
+  
+  // Zemin Kotu Customization States
+  const [isEditingGroundLine, setIsEditingGroundLine] = useState(false);
+  const [draggedPointId, setDraggedPointId] = useState<string | null>(null);
+  const [hoveredPointId, setHoveredPointId] = useState<string | null>(null);
 
   if (!project) return null;
 
@@ -376,6 +381,13 @@ export const BuildingCanvas: React.FC = () => {
   const floorHeight = 86; // Kept for empty placeholder layout sizing
   const roofHeight = 70;
   const SCALE = 25; // pixels per meter
+
+  // Default points if not present in project
+  const defaultPoints = [
+    { id: 'gp-start', xPercent: 0, yOffsetMeter: 0 },
+    { id: 'gp-end', xPercent: 100, yOffsetMeter: 0 }
+  ];
+  const groundLinePoints = project.groundLine?.points || defaultPoints;
 
   // Calculate elevations for all floors
   const aboveGroundFloors = floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => a.level - b.level);
@@ -412,6 +424,92 @@ export const BuildingCanvas: React.FC = () => {
   
   const roofY = roofHeight;
 
+  // Dragging Side-Effect
+  React.useEffect(() => {
+    if (!draggedPointId) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const svgEl = document.getElementById('building-designer-svg');
+      if (!svgEl) return;
+      const rect = svgEl.getBoundingClientRect();
+      
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+      
+      const xMin = 20;
+      const xMax = canvasWidth - 20;
+      let newXPercent = ((mouseX - xMin) / (xMax - xMin)) * 100;
+      newXPercent = Math.max(0, Math.min(100, newXPercent));
+      
+      const newYOffsetMeter = (groundY - mouseY) / SCALE;
+      const roundedYOffset = Math.max(-4.0, Math.min(4.0, Number(newYOffsetMeter.toFixed(2))));
+      
+      const updated = groundLinePoints.map(p => {
+        if (p.id !== draggedPointId) return p;
+        const isBoundary = p.xPercent === 0 || p.xPercent === 100;
+        return {
+          ...p,
+          xPercent: isBoundary ? p.xPercent : Math.round(newXPercent),
+          yOffsetMeter: roundedYOffset
+        };
+      }).sort((a, b) => a.xPercent - b.xPercent);
+      
+      updateGroundLine(updated);
+    };
+
+    const handleMouseUp = () => {
+      setDraggedPointId(null);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [draggedPointId, groundLinePoints, groundY, SCALE, canvasWidth, updateGroundLine]);
+
+  // Add Point midpoint algorithm
+  const handleAddGroundPoint = () => {
+    const nextId = `gp_${Math.random().toString(36).substring(2, 9)}`;
+    const sorted = [...groundLinePoints].sort((a, b) => a.xPercent - b.xPercent);
+    
+    let maxGap = 0;
+    let insertIndex = 0;
+    for (let i = 0; i < sorted.length - 1; i++) {
+      const gap = sorted[i+1].xPercent - sorted[i].xPercent;
+      if (gap > maxGap) {
+        maxGap = gap;
+        insertIndex = i;
+      }
+    }
+    
+    const leftPt = sorted[insertIndex];
+    const rightPt = sorted[insertIndex + 1];
+    const newX = Math.round((leftPt.xPercent + rightPt.xPercent) / 2);
+    const newY = Number(((leftPt.yOffsetMeter + rightPt.yOffsetMeter) / 2).toFixed(2));
+
+    const newPoint = { id: nextId, xPercent: newX, yOffsetMeter: newY };
+    const updated = [...groundLinePoints, newPoint].sort((a, b) => a.xPercent - b.xPercent);
+    updateGroundLine(updated);
+  };
+
+  const handleResetGroundLine = () => {
+    updateGroundLine([
+      { id: `gp_${Math.random().toString(36).substring(2, 9)}`, xPercent: 0, yOffsetMeter: 0 },
+      { id: `gp_${Math.random().toString(36).substring(2, 9)}`, xPercent: 100, yOffsetMeter: 0 }
+    ]);
+  };
+
+  const handleDeleteGroundPoint = (id: string) => {
+    const pt = groundLinePoints.find(p => p.id === id);
+    if (!pt) return;
+    if (pt.xPercent === 0 || pt.xPercent === 100) return;
+    const updated = groundLinePoints.filter(p => p.id !== id);
+    updateGroundLine(updated);
+  };
+
   return (
     <div className="w-full flex flex-col items-center">
       {/* Canvas Header Toolbar */}
@@ -426,21 +524,52 @@ export const BuildingCanvas: React.FC = () => {
         </div>
         
         {/* Sleek architectural toolbar */}
-        <div className="flex bg-brand-sand-50/50 p-1 border border-brand-sand-200/80 rounded-xl gap-1 shrink-0 shadow-sm">
-          <button
-            onClick={() => addFloor(false)}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2]" />
-            Normal Kat Ekle
-          </button>
-          <button
-            onClick={() => addFloor(true)}
-            className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2]" />
-            Bodrum Ekle
-          </button>
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="flex bg-brand-sand-50/50 p-1 border border-brand-sand-200/80 rounded-xl gap-1 shrink-0 shadow-sm">
+            <button
+              onClick={() => addFloor(false)}
+              className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2]" />
+              Normal Kat Ekle
+            </button>
+            <button
+              onClick={() => addFloor(true)}
+              className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2]" />
+              Bodrum Ekle
+            </button>
+          </div>
+          
+          <div className="flex bg-brand-sand-50/50 p-1 border border-brand-sand-200/80 rounded-xl gap-1 shrink-0 shadow-sm items-center">
+            <button
+              onClick={() => setIsEditingGroundLine(!isEditingGroundLine)}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-semibold transition-all duration-200 border ${
+                isEditingGroundLine
+                  ? 'bg-violet-600 border-violet-600 text-white shadow-md'
+                  : 'bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 border-brand-sand-200/40'
+              }`}
+            >
+              {isEditingGroundLine ? 'Zemin Düzenlemeyi Kapat' : 'Zemin Kotunu Düzenle'}
+            </button>
+            {isEditingGroundLine && (
+              <>
+                <button
+                  onClick={handleAddGroundPoint}
+                  className="flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 border border-brand-sand-200/40 rounded-lg text-[11px] font-semibold transition-all"
+                >
+                  + Nokta Ekle
+                </button>
+                <button
+                  onClick={handleResetGroundLine}
+                  className="flex items-center gap-1 px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200/40 rounded-lg text-[11px] font-semibold transition-all"
+                >
+                  Sıfırla
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -448,6 +577,7 @@ export const BuildingCanvas: React.FC = () => {
       <div className="w-full overflow-x-auto py-2 flex justify-center no-scrollbar scrollbar-none">
         <div className="relative">
           <svg
+            id="building-designer-svg"
             width={canvasWidth}
             height={canvasHeight}
             viewBox={`0 0 ${canvasWidth} ${canvasHeight}`}
@@ -602,32 +732,141 @@ export const BuildingCanvas: React.FC = () => {
 
             {/* 3. ZEMIN KOTU REFERANS ÇİZGİSİ */}
             <g>
-              {/* Single clean reference line */}
-              <line
-                x1="20"
-                y1={groundY}
-                x2={canvasWidth - 20}
-                y2={groundY}
-                stroke="#475569"
-                strokeWidth="1"
+              {/* Broken/inclined custom reference path */}
+              <path
+                d={groundLinePoints.map((p, idx) => {
+                  const x = 20 + (p.xPercent / 100) * (canvasWidth - 40);
+                  const y = groundY - p.yOffsetMeter * SCALE;
+                  return `${idx === 0 ? 'M' : 'L'} ${x} ${y}`;
+                }).join(' ')}
+                stroke={isEditingGroundLine ? '#7c3aed' : '#475569'}
+                strokeWidth={isEditingGroundLine ? '2' : '1.25'}
                 strokeDasharray="6,3"
-                opacity="0.5"
+                fill="none"
+                opacity={isEditingGroundLine ? '0.85' : '0.6'}
+              />
+              {/* Subtle filled area below ground path to represent land/earth */}
+              <path
+                d={`
+                  M ${20},${canvasHeight}
+                  L ${20},${groundY - groundLinePoints[0].yOffsetMeter * SCALE}
+                  ${groundLinePoints.map((p) => {
+                    const x = 20 + (p.xPercent / 100) * (canvasWidth - 40);
+                    const y = groundY - p.yOffsetMeter * SCALE;
+                    return `L ${x} ${y}`;
+                  }).join(' ')}
+                  L ${canvasWidth - 20},${canvasHeight}
+                  Z
+                `}
+                fill="#f1f5f9"
+                opacity="0.35"
+                pointerEvents="none"
               />
 
-              {/* Single left-side label — minimal, uppercase, technical */}
-              <text
-                x={buildingLeft - 8}
-                y={groundY - 5}
-                fontSize="7"
-                fontWeight="600"
-                fill="#475569"
-                fontFamily="Outfit, Inter"
-                textAnchor="end"
-                opacity="0.7"
-                className="select-none"
-              >
-                ZEMİN KOTU
-              </text>
+              {/* Ground line labels along the path vertices */}
+              {groundLinePoints.map((p, idx) => {
+                const x = 20 + (p.xPercent / 100) * (canvasWidth - 40);
+                const y = groundY - p.yOffsetMeter * SCALE;
+                
+                // Only draw label for start, end, or when offset is significant
+                const labelText = idx === 0 
+                  ? `ZEMİN KOTU ${formatKot(p.yOffsetMeter)}` 
+                  : Math.abs(p.yOffsetMeter) > 0.05 
+                    ? formatKot(p.yOffsetMeter)
+                    : '';
+                
+                if (!labelText) return null;
+                
+                return (
+                  <text
+                    key={`lbl-${p.id}`}
+                    x={idx === 0 ? buildingLeft - 8 : x}
+                    y={idx === 0 ? y - 5 : y - 8}
+                    fontSize="7"
+                    fontWeight="600"
+                    fill="#475569"
+                    fontFamily="Outfit, Inter"
+                    textAnchor={idx === 0 ? 'end' : 'middle'}
+                    opacity="0.75"
+                    className="select-none"
+                  >
+                    {labelText}
+                  </text>
+                );
+              })}
+
+              {/* Draggable control points when in ground line edit mode */}
+              {isEditingGroundLine && groundLinePoints.map((p, idx) => {
+                const x = 20 + (p.xPercent / 100) * (canvasWidth - 40);
+                const y = groundY - p.yOffsetMeter * SCALE;
+                const isBoundary = p.xPercent === 0 || p.xPercent === 100;
+                const isHovered = p.id === hoveredPointId;
+                
+                return (
+                  <g key={`pt-group-${p.id}`}>
+                    {/* Outer glow on hover */}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={isHovered ? 8 : 4}
+                      fill={isHovered ? 'rgba(124, 58, 237, 0.2)' : 'transparent'}
+                      className="transition-all duration-150 cursor-pointer"
+                      onMouseEnter={() => setHoveredPointId(p.id)}
+                      onMouseLeave={() => setHoveredPointId(null)}
+                    />
+                    {/* Core handle */}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={5}
+                      fill="#7c3aed"
+                      stroke="#ffffff"
+                      strokeWidth="1.5"
+                      className="cursor-ns-resize shadow-md"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        setDraggedPointId(p.id);
+                      }}
+                      onMouseEnter={() => setHoveredPointId(p.id)}
+                      onMouseLeave={() => setHoveredPointId(null)}
+                    />
+                    {/* Delete button for intermediate points */}
+                    {!isBoundary && isHovered && (
+                      <g 
+                        transform={`translate(${x}, ${y + 14})`} 
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredPointId(p.id)}
+                        onMouseLeave={() => setHoveredPointId(null)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteGroundPoint(p.id);
+                        }}
+                      >
+                        <rect x="-8" y="-6" width="16" height="12" fill="#ef4444" rx="3" />
+                        <text x="0" y="2.5" textAnchor="middle" fontSize="9" fill="#ffffff" fontWeight="bold" className="select-none">×</text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Drag Tooltip */}
+              {draggedPointId && (() => {
+                const pt = groundLinePoints.find(p => p.id === draggedPointId);
+                if (!pt) return null;
+                const x = 20 + (pt.xPercent / 100) * (canvasWidth - 40);
+                const y = groundY - pt.yOffsetMeter * SCALE;
+                return (
+                  <g transform={`translate(${x}, ${y - 24})`}>
+                    <rect x="-35" y="-10" width="70" height="16" fill="#1e293b" rx="4" />
+                    <polygon points="0,9 -4,6 4,6" fill="#1e293b" />
+                    <text x="0" y="1" textAnchor="middle" fill="#ffffff" fontSize="8" fontWeight="bold">
+                      Kot: {pt.yOffsetMeter > 0 ? '+' : ''}{pt.yOffsetMeter.toFixed(2)}m
+                    </text>
+                  </g>
+                );
+              })()}
             </g>
 
             {/* 4. SHEET TITLE BLOCK (PAFTA ANTETİ) - standard CAD block details */}

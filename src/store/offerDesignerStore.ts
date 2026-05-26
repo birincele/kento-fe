@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Project, Floor, BuildingElement, Owner, Offer, ElementType, ZoningInfo, FacadeConfig } from '../types/project';
+import { Project, Floor, BuildingElement, Owner, Offer, ElementType, ZoningInfo, FacadeConfig, GroundPoint } from '../types/project';
 import { projectService } from '../services/projectService';
 import { createDefaultElement, createBuildingElement } from '../utils/elementFactory';
 
@@ -25,6 +25,7 @@ interface OfferDesignerState {
   updateProjectDetails: (details: Partial<Omit<Project, 'zoningInfo' | 'offers' | 'owners' | 'floors'>>) => void;
   updateZoningInfo: (info: Partial<ZoningInfo>) => void;
   updateFacadeConfig: (config: Partial<FacadeConfig>) => void;
+  updateGroundLine: (points: GroundPoint[]) => void;
   setDesignMode: (mode: 'template' | 'freeform') => void;
   
   // Element Actions
@@ -608,6 +609,18 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         project: {
           ...state.project,
           floors: updatedFloors,
+        },
+      };
+    });
+  },
+
+  updateGroundLine: (points) => {
+    set((state) => {
+      if (!state.project) return {};
+      return {
+        project: {
+          ...state.project,
+          groundLine: { points },
         },
       };
     });

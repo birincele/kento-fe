@@ -79,6 +79,16 @@ export interface FacadeConfig {
   };
 }
 
+export interface GroundPoint {
+  id: string;
+  xPercent: number; // 0-100
+  yOffsetMeter: number; // meter offset from flat zemin kotu (±0.00)
+}
+
+export interface GroundLineConfig {
+  points: GroundPoint[];
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -96,4 +106,5 @@ export interface Project {
   owners: Owner[];
   floors: Floor[];
   facadeConfig?: FacadeConfig; // Optional facade config
+  groundLine?: GroundLineConfig; // Optional ground line configuration
 }

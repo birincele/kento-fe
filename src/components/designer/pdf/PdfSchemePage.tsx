@@ -74,6 +74,12 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
   const totalBasementHeightMeters = basementFloors.reduce((sum, f) => sum + (f.heightMeter ?? 3.2), 0);
   const groundY = buildingBottomY - totalBasementHeightMeters * scale;
 
+  const defaultPoints = [
+    { id: 'gp-start', xPercent: 0, yOffsetMeter: 0 },
+    { id: 'gp-end', xPercent: 100, yOffsetMeter: 0 }
+  ];
+  const groundLinePoints = project.groundLine?.points || defaultPoints;
+
   const formatKot = (val: number): string => {
     if (Math.abs(val) < 0.001) return '±0.00';
     return (val > 0 ? '+' : '') + val.toFixed(2);
@@ -286,22 +292,43 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
               );
             })}
 
-            {/* Ground line */}
+            {/* Ground line (inclined custom path) */}
             <g>
-              <line
-                x1="20"
-                y1={groundY}
-                x2={svgWidth - 20}
-                y2={groundY}
+              <path
+                d={groundLinePoints.map((p, idx) => {
+                  const x = 20 + (p.xPercent / 100) * (svgWidth - 40);
+                  const y = groundY - p.yOffsetMeter * scale;
+                  return `${idx === 0 ? 'M' : 'L'} ${x} ${y}`;
+                }).join(' ')}
                 stroke="#047857"
-                strokeWidth="2.5"
+                strokeWidth="2"
+                strokeDasharray="4,2"
+                fill="none"
               />
+              {/* Subtle filled area below ground path in PDF */}
+              <path
+                d={`
+                  M 20,320
+                  L 20,${groundY - groundLinePoints[0].yOffsetMeter * scale}
+                  ${groundLinePoints.map((p) => {
+                    const x = 20 + (p.xPercent / 100) * (svgWidth - 40);
+                    const y = groundY - p.yOffsetMeter * scale;
+                    return `L ${x} ${y}`;
+                  }).join(' ')}
+                  L ${svgWidth - 20},320
+                  Z
+                `}
+                fill="#f8fafc"
+                stroke="none"
+                opacity="0.65"
+              />
+              {/* Text label for ZEMİN KOTU along the path */}
               <text
                 x="30"
-                y={groundY > 300 ? 305 : groundY + 12}
-                className="text-[9px] fill-emerald-800 font-bold font-display"
+                y={groundY - groundLinePoints[0].yOffsetMeter * scale - 6}
+                className="text-[8px] fill-emerald-800 font-bold font-display"
               >
-                Zemin Kotu (±0.00)
+                Zemin Kotu ({formatKot(groundLinePoints[0].yOffsetMeter)})
               </text>
             </g>
           </svg>
