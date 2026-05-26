@@ -63,6 +63,7 @@ const MOCK_PROJECT: Project = {
       name: '1. Bodrum Kat',
       level: -1,
       isBasement: true,
+      heightMeter: 3.20,
       elements: [
         {
           id: 'el_b1_otopark',
@@ -95,6 +96,7 @@ const MOCK_PROJECT: Project = {
       name: 'Zemin Kat',
       level: 0,
       isBasement: false,
+      heightMeter: 3.10,
       elements: [
         {
           id: 'el_z_dukkan1',
@@ -139,6 +141,7 @@ const MOCK_PROJECT: Project = {
       name: '1. Normal Kat',
       level: 1,
       isBasement: false,
+      heightMeter: 3.00,
       elements: [
         {
           id: 'el_1_daire1',
@@ -183,6 +186,7 @@ const MOCK_PROJECT: Project = {
       name: '2. Normal Kat',
       level: 2,
       isBasement: false,
+      heightMeter: 3.00,
       elements: [
         {
           id: 'el_2_daire3',
@@ -227,6 +231,7 @@ const MOCK_PROJECT: Project = {
       name: '3. Normal Kat (Çatı Katı)',
       level: 3,
       isBasement: false,
+      heightMeter: 2.60,
       elements: [
         {
           id: 'el_3_dubleks1',

@@ -9,7 +9,6 @@ const COMMON_AREA_TYPES = new Set<ElementType>([
   'shelter',
   'technical',
   'hallway',
-  'shaft',
   'common'
 ]);
 

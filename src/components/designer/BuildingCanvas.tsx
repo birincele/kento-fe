@@ -7,6 +7,12 @@ import { Plus, Trash2, ArrowLeft, ArrowRight, Edit3, ChevronUp, ChevronDown } fr
 import { ElementType } from '../../types/project';
 import { BuildingElementVisual } from './BuildingElementVisual';
 import { getElementIcon, getElementLabel } from '../../utils/elementVisuals';
+
+const formatKot = (val: number): string => {
+  if (Math.abs(val) < 0.001) return '±0.00';
+  return (val > 0 ? '+' : '') + val.toFixed(2);
+};
+
 // No longer needed — icons provided by elementVisuals.ts
 const COMMON_AREA_TYPES = new Set<ElementType>(['stairs', 'parking', 'elevator', 'shelter', 'technical']);
 
@@ -120,9 +126,11 @@ interface FloorRowProps {
   y: number;
   width: number;
   height: number;
+  bottomKot: number;
+  onOpenQuickAdd: (floorId: string, x: number, y: number) => void;
 }
 
-const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height }) => {
+const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot, onOpenQuickAdd }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: floor.id,
     data: {
@@ -131,9 +139,7 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height }) => {
     }
   });
 
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
-
-  const { selectedElement, selectElement, reorderElements, removeFloor, moveFloor, addElementToFloor, deleteElement, project } = useOfferDesignerStore();
+  const { selectedElement, selectElement, reorderElements, removeFloor, moveFloor, addElementToFloor, deleteElement, project, updateFloorHeight } = useOfferDesignerStore();
 
   const floors = project?.floors || [];
   const floorIndex = floors.findIndex((f) => f.id === floor.id);
@@ -191,61 +197,70 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height }) => {
       />
 
       {/* Level elevation marker symbol (Architectural CAD Style) */}
-      <g transform={`translate(${buildingLeft - 18}, ${y + height / 2 + 3})`} className="opacity-60 select-none">
+      <g transform={`translate(${buildingLeft - 18}, ${y + height})`} className="opacity-60 select-none">
         <polygon points="0,0 -4,-5 4,-5" fill="#475569" />
         <line x1="-8" y1="-5" x2="8" y2="-5" stroke="#475569" strokeWidth="0.75" />
         <text x="12" y="-2" fontSize="7" fontWeight="bold" className="fill-brand-navy-950 font-display">
-          {floor.isBasement ? '-' : '+'}{(floor.level * 3.0).toFixed(1)}m
+          {formatKot(bottomKot)}m
         </text>
       </g>
 
+      {/* Roof level elevation marker symbol (drawn only for the top floor) */}
+      {isTop && (
+        <g transform={`translate(${buildingLeft - 18}, ${y})`} className="opacity-60 select-none">
+          <polygon points="0,0 -4,-5 4,-5" fill="#475569" />
+          <line x1="-8" y1="-5" x2="8" y2="-5" stroke="#475569" strokeWidth="0.75" />
+          <text x="12" y="-2" fontSize="7" fontWeight="bold" className="fill-brand-navy-950 font-display">
+            {formatKot(bottomKot + floor.heightMeter)}m
+          </text>
+        </g>
+      )}
+
       {/* Right-side Floor Label — placed OUTSIDE the building frame to avoid overlap */}
-      <foreignObject x={buildingLeft + width + 8} y={y + 2} width={LABEL_WIDTH} height={height - 4}>
+      <foreignObject x={buildingLeft + width + 8} y={y} width={LABEL_WIDTH} height={height}>
         <div className="flex flex-col items-start justify-center pl-1 h-full gap-0.5 select-none">
-          <span className="text-[10px] font-bold text-brand-navy-950 leading-none font-display uppercase tracking-wide">
+          <span className="text-[9.5px] font-bold text-brand-navy-950 leading-none font-display uppercase tracking-wide">
             {floor.name}
           </span>
-          <span className="text-[8px] font-semibold text-brand-navy-400">
-            {floor.isBasement ? 'BODRUM KAT' : 'NORMAL KAT'}
+          <span className="text-[7.5px] font-bold text-brand-navy-450 uppercase">
+            {floor.isBasement ? 'BODRUM KAT' : 'NORMAL KAT'} • {formatKot(bottomKot)} Kotu
           </span>
-          <span className="text-[8px] font-bold text-brand-navy-500 bg-brand-sand-100 px-1 py-0.5 rounded mt-0.5">
+          <span className="text-[8px] font-semibold text-brand-navy-500">
+            Yükseklik: {(floor.heightMeter ?? 3.0).toFixed(2)} m
+          </span>
+          <span className="text-[7.5px] font-bold text-brand-navy-500 bg-brand-sand-100 px-1 py-0.5 rounded mt-0.5">
             Toplam: {floorTotal} m²
           </span>
           <div className="flex items-center gap-1 mt-1 relative">
+            {/* Quick Add Height input */}
+            <div className="flex items-center gap-0.5 shrink-0">
+              <span className="text-[7px] font-bold text-brand-navy-450 uppercase">H:</span>
+              <input
+                type="number"
+                step="0.05"
+                min="1.5"
+                max="6.0"
+                value={floor.heightMeter ?? 3.0}
+                onChange={(e) => updateFloorHeight(floor.id, Number(e.target.value) || 3.0)}
+                className="w-10 text-[8px] font-bold text-brand-navy-950 border border-brand-sand-300 rounded px-1 py-0.5 bg-white text-center focus:outline-none focus:ring-1 focus:ring-brand-navy-200"
+              />
+            </div>
+            <div className="w-[1px] h-3.5 bg-brand-sand-200/80 mx-0.5" />
+            
             {/* Quick Add menu */}
             <div className="relative">
               <button
-                onClick={(e) => { e.stopPropagation(); e.preventDefault(); setQuickAddOpen(!quickAddOpen); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  onOpenQuickAdd(floor.id, buildingLeft + width + 8, y + 68);
+                }}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="p-0.5 text-brand-navy-450 hover:text-violet-600 hover:bg-violet-50 rounded transition-colors"
                 title="Bu kata hızlı eleman ekle"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
               </button>
-              {quickAddOpen && (
-                <div
-                  className="absolute left-0 top-5 z-50 bg-white rounded-xl border border-brand-sand-200 shadow-lg py-1 min-w-[110px]"
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  {QUICK_ADD_ITEMS.map(({ type, label }) => {
-                    const Icon = getElementIcon(type);
-                    return (
-                      <button
-                        key={type}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addElementToFloor(floor.id, type);
-                          setQuickAddOpen(false);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold text-brand-navy-800 hover:bg-brand-sand-50 transition-colors text-left"
-                      >
-                        <Icon className="w-3 h-3 shrink-0 opacity-60" />
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
             <button
               onClick={(e) => { e.stopPropagation(); e.preventDefault(); moveFloor(floor.id, 'up'); }}
@@ -289,36 +304,16 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height }) => {
             {!isOver && (
               <div className="relative">
                 <button
-                  onClick={(e) => { e.stopPropagation(); e.preventDefault(); setQuickAddOpen(!quickAddOpen); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    onOpenQuickAdd(floor.id, buildingLeft + width / 2 - 60, y + height / 2 + 15);
+                  }}
                   onPointerDown={(e) => e.stopPropagation()}
                   className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-brand-navy-950 hover:bg-brand-navy-900 text-white text-[9px] font-bold transition-all hover:scale-105 active:scale-95 shadow-sm"
                 >
                   <Plus className="w-3 h-3" /> Eleman Ekle
                 </button>
-                {quickAddOpen && (
-                  <div
-                    className="absolute left-1/2 -translate-x-1/2 top-7 z-50 bg-white rounded-xl border border-brand-sand-200 shadow-xl py-1 min-w-[120px] max-h-[180px] overflow-y-auto"
-                    onPointerDown={(e) => e.stopPropagation()}
-                  >
-                    {QUICK_ADD_ITEMS.map(({ type, label }) => {
-                      const Icon = getElementIcon(type);
-                      return (
-                        <button
-                          key={type}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            addElementToFloor(floor.id, type);
-                            setQuickAddOpen(false);
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold text-brand-navy-800 hover:bg-brand-sand-50 transition-colors text-left"
-                        >
-                          <Icon className="w-3 h-3 shrink-0 opacity-60" />
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -370,27 +365,52 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height }) => {
 };
 
 export const BuildingCanvas: React.FC = () => {
-  const { project, addFloor } = useOfferDesignerStore();
+  const { project, addFloor, addElementToFloor } = useOfferDesignerStore();
+  const [activeQuickAdd, setActiveQuickAdd] = useState<{ floorId: string; x: number; y: number } | null>(null);
 
   if (!project) return null;
 
   const floors = project.floors;
   const buildingWidth = 620;
   const buildingLeft = 95;
-  const floorHeight = 86;
+  const floorHeight = 86; // Kept for empty placeholder layout sizing
   const roofHeight = 70;
-  
-  const normalFloors = floors.filter(f => !f.isBasement);
-  
-  const maxLevel = normalFloors.reduce((max, f) => (f.level > max ? f.level : max), 0);
-  
-  const totalFloors = Math.max(floors.length, 1);
-  const canvasHeight = roofHeight + totalFloors * floorHeight + 110;
+  const SCALE = 25; // pixels per meter
+
+  // Calculate elevations for all floors
+  const aboveGroundFloors = floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => a.level - b.level);
+  const basementFloors = floors.filter(f => f.isBasement).sort((a, b) => b.level - a.level);
+
+  const bottomKots: Record<string, number> = {};
+  const topKots: Record<string, number> = {};
+
+  // Above ground
+  let currentBottom = 0;
+  aboveGroundFloors.forEach(f => {
+    bottomKots[f.id] = currentBottom;
+    topKots[f.id] = currentBottom + (f.heightMeter ?? 3.0);
+    currentBottom = topKots[f.id];
+  });
+
+  // Basement
+  let currentTop = 0;
+  basementFloors.forEach(f => {
+    topKots[f.id] = currentTop;
+    bottomKots[f.id] = currentTop - (f.heightMeter ?? 3.2);
+    currentTop = bottomKots[f.id];
+  });
+
+  // Dynamic visual layout calculations
+  const totalAboveGroundHeight = aboveGroundFloors.reduce((sum, f) => sum + (f.heightMeter ?? 3.0) * SCALE, 0);
+  const totalBasementHeight = basementFloors.reduce((sum, f) => sum + (f.heightMeter ?? 3.2) * SCALE, 0);
+
+  const groundY = roofHeight + totalAboveGroundHeight;
+  const canvasHeight = floors.length === 0
+    ? roofHeight + 86 + 110
+    : groundY + totalBasementHeight + 110;
   const canvasWidth = 840;
   
   const roofY = roofHeight;
-  
-  const groundY = roofHeight + (maxLevel + 1) * floorHeight - 5;
 
   return (
     <div className="w-full flex flex-col items-center">
@@ -426,199 +446,237 @@ export const BuildingCanvas: React.FC = () => {
 
       {/* SVG Canvas Outer Container */}
       <div className="w-full overflow-x-auto py-2 flex justify-center no-scrollbar scrollbar-none">
-        <svg
-          width={canvasWidth}
-          height={canvasHeight}
-          viewBox={`0 0 ${canvasWidth} ${canvasHeight}`}
-          className="bg-brand-sand-50/10 border border-brand-sand-200/70 rounded-2xl shrink-0 shadow-inner"
-        >
-          <defs>
-            {/* Elegant grid blueprint pattern */}
-            <pattern id="canvasGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(29, 47, 71, 0.02)" strokeWidth="0.5" />
-              <circle cx="0" cy="0" r="0.65" fill="rgba(29, 47, 71, 0.08)" />
-            </pattern>
-            
-            {/* Subtle B2B SaaS Pafta vignette overlay */}
-            <radialGradient id="vignetteGrad" cx="50%" cy="50%" r="70%">
-              <stop offset="60%" stopColor="rgba(255, 255, 255, 0)" />
-              <stop offset="100%" stopColor="rgba(29, 47, 71, 0.015)" />
-            </radialGradient>
-            
-            {/* Soft architectural linear gradient for roof */}
-            <linearGradient id="roofGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f8fafc" />
-              <stop offset="100%" stopColor="#e2e8f0" />
-            </linearGradient>
-          </defs>
+        <div className="relative">
+          <svg
+            width={canvasWidth}
+            height={canvasHeight}
+            viewBox={`0 0 ${canvasWidth} ${canvasHeight}`}
+            className="bg-brand-sand-50/10 border border-brand-sand-200/70 rounded-2xl shrink-0 shadow-inner"
+          >
+            <defs>
+              {/* Elegant grid blueprint pattern */}
+              <pattern id="canvasGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(29, 47, 71, 0.02)" strokeWidth="0.5" />
+                <circle cx="0" cy="0" r="0.65" fill="rgba(29, 47, 71, 0.08)" />
+              </pattern>
+              
+              {/* Subtle B2B SaaS Pafta vignette overlay */}
+              <radialGradient id="vignetteGrad" cx="50%" cy="50%" r="70%">
+                <stop offset="60%" stopColor="rgba(255, 255, 255, 0)" />
+                <stop offset="100%" stopColor="rgba(29, 47, 71, 0.015)" />
+              </radialGradient>
+              
+              {/* Soft architectural linear gradient for roof */}
+              <linearGradient id="roofGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#f8fafc" />
+                <stop offset="100%" stopColor="#e2e8f0" />
+              </linearGradient>
+            </defs>
 
-          {/* Canvas backgrounds */}
-          <rect width={canvasWidth} height={canvasHeight} fill="url(#canvasGrid)" />
-          <rect width={canvasWidth} height={canvasHeight} fill="url(#vignetteGrad)" pointerEvents="none" />
+            {/* Canvas backgrounds */}
+            <rect width={canvasWidth} height={canvasHeight} fill="url(#canvasGrid)" />
+            <rect width={canvasWidth} height={canvasHeight} fill="url(#vignetteGrad)" pointerEvents="none" />
 
-          {/* Dynamic Grid Axes in background */}
-          <g opacity="0.3">
-            <line x1={buildingLeft} y1={25} x2={buildingLeft} y2={canvasHeight - 55} stroke="#1d2f47" strokeWidth="0.75" strokeDasharray="4,4" />
-            <line x1={buildingLeft + buildingWidth} y1={25} x2={buildingLeft + buildingWidth} y2={canvasHeight - 55} stroke="#1d2f47" strokeWidth="0.75" strokeDasharray="4,4" />
-            
-            {/* Structural Axis Markers at the Top */}
-            <circle cx={buildingLeft} cy={18} r="6.5" fill="#ffffff" stroke="#1d2f47" strokeWidth="0.75" />
-            <text x={buildingLeft} y={20} textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="#1d2f47" fontFamily="Outfit, Inter">A</text>
-            
-            <circle cx={buildingLeft + buildingWidth} cy={18} r="6.5" fill="#ffffff" stroke="#1d2f47" strokeWidth="0.75" />
-            <text x={buildingLeft + buildingWidth} y={20} textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="#1d2f47" fontFamily="Outfit, Inter">B</text>
-          </g>
-
-          {/* 1. ROOF (ÇATI) - Elevated architectural shape */}
-          <g>
-            <polygon
-              points={`
-                ${buildingLeft - 4},${roofY}
-                ${buildingLeft + buildingWidth / 2},${roofY - 45}
-                ${buildingLeft + buildingWidth + 4},${roofY}
-              `}
-              fill="url(#roofGrad)"
-              stroke="#64748b"
-              strokeWidth="1.25"
-              strokeLinejoin="round"
-            />
-            
-            {/* Fine architectural ridge decoration lines */}
-            <line
-              x1={buildingLeft + buildingWidth / 2}
-              y1={roofY - 45}
-              x2={buildingLeft + buildingWidth / 2}
-              y2={roofY}
-              stroke="#94a3b8"
-              strokeWidth="0.75"
-              strokeDasharray="3,3"
-            />
-
-            {/* Left and Right Roof Parapets */}
-            <rect x={buildingLeft - 4} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
-            <rect x={buildingLeft + buildingWidth - 1} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
-            
-            {/* Modern Chimney block */}
-            <rect
-              x={buildingLeft + buildingWidth - 85}
-              y={roofY - 32}
-              width={14}
-              height={22}
-              fill="#cbd5e1"
-              stroke="#64748b"
-              strokeWidth="0.75"
-            />
-            <rect
-              x={buildingLeft + buildingWidth - 87}
-              y={roofY - 35}
-              width={18}
-              height={3}
-              fill="#475569"
-            />
-
-            <text
-              x={buildingLeft + buildingWidth / 2}
-              y={roofY - 14}
-              textAnchor="middle"
-              className="fill-brand-navy-400 text-[8.5px] font-bold uppercase tracking-widest font-display select-none"
-            >
-              ÇATI KATI ORTAK ALANI
-            </text>
-          </g>
-          
-          {/* 2. BUILDING FLOORS */}
-          {floors.length === 0 ? (
-            <g>
-              {/* Technical wireframe placeholder sitting exactly on top of Zemin Kotu */}
-              <rect
-                x={buildingLeft}
-                y={roofY}
-                width={buildingWidth}
-                height={floorHeight - 5}
-                fill="rgba(29, 47, 71, 0.01)"
-                stroke="#cbd5e1"
-                strokeWidth="1"
-                strokeDasharray="4,4"
-                rx="4"
-              />
-              <path
-                d={`M ${buildingLeft} ${roofY} L ${buildingLeft + buildingWidth} ${roofY + floorHeight - 5} M ${buildingLeft + buildingWidth} ${roofY} L ${buildingLeft} ${roofY + floorHeight - 5}`}
-                stroke="rgba(29, 47, 71, 0.015)"
-                strokeWidth="0.5"
-              />
-              <foreignObject x={buildingLeft + 30} y={roofY + 12} width={buildingWidth - 60} height={floorHeight - 35}>
-                <div className="w-full h-full flex flex-col items-center justify-center text-center select-none">
-                  <span className="text-[10px] font-bold font-display uppercase tracking-widest text-brand-navy-800">
-                    Bina Modeli Boş
-                  </span>
-                  <span className="text-[8.5px] font-medium leading-relaxed text-brand-navy-450 mt-0.5 max-w-[340px] block">
-                    Soldaki pafta şablonlarından birini uygulayın veya yukarıdaki araç çubuğunu kullanarak ilk katınızı yerleştirin.
-                  </span>
-                </div>
-              </foreignObject>
+            {/* Dynamic Grid Axes in background */}
+            <g opacity="0.3">
+              <line x1={buildingLeft} y1={25} x2={buildingLeft} y2={canvasHeight - 55} stroke="#1d2f47" strokeWidth="0.75" strokeDasharray="4,4" />
+              <line x1={buildingLeft + buildingWidth} y1={25} x2={buildingLeft + buildingWidth} y2={canvasHeight - 55} stroke="#1d2f47" strokeWidth="0.75" strokeDasharray="4,4" />
+              
+              {/* Structural Axis Markers at the Top */}
+              <circle cx={buildingLeft} cy={18} r="6.5" fill="#ffffff" stroke="#1d2f47" strokeWidth="0.75" />
+              <text x={buildingLeft} y={20} textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="#1d2f47" fontFamily="Outfit, Inter">A</text>
+              
+              <circle cx={buildingLeft + buildingWidth} cy={18} r="6.5" fill="#ffffff" stroke="#1d2f47" strokeWidth="0.75" />
+              <text x={buildingLeft + buildingWidth} y={20} textAnchor="middle" fontSize="6.5" fontWeight="bold" fill="#1d2f47" fontFamily="Outfit, Inter">B</text>
             </g>
-          ) : (
-            floors.map((floor, index) => {
-              const y = roofHeight + (maxLevel - floor.level) * floorHeight;
-              return (
-                <FloorRow
-                  key={floor.id}
-                  floor={floor}
-                  maxLevel={maxLevel}
-                  y={y}
+
+            {/* 1. ROOF (ÇATI) - Elevated architectural shape */}
+            <g>
+              <polygon
+                points={`
+                  ${buildingLeft - 4},${roofY}
+                  ${buildingLeft + buildingWidth / 2},${roofY - 45}
+                  ${buildingLeft + buildingWidth + 4},${roofY}
+                `}
+                fill="url(#roofGrad)"
+                stroke="#64748b"
+                strokeWidth="1.25"
+                strokeLinejoin="round"
+              />
+              
+              {/* Fine architectural ridge decoration lines */}
+              <line
+                x1={buildingLeft + buildingWidth / 2}
+                y1={roofY - 45}
+                x2={buildingLeft + buildingWidth / 2}
+                y2={roofY}
+                stroke="#94a3b8"
+                strokeWidth="0.75"
+                strokeDasharray="3,3"
+              />
+
+              {/* Left and Right Roof Parapets */}
+              <rect x={buildingLeft - 4} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
+              <rect x={buildingLeft + buildingWidth - 1} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
+              
+              {/* Modern Chimney block */}
+              <rect
+                x={buildingLeft + buildingWidth - 85}
+                y={roofY - 32}
+                width={14}
+                height={22}
+                fill="#cbd5e1"
+                stroke="#64748b"
+                strokeWidth="0.75"
+              />
+              <rect
+                x={buildingLeft + buildingWidth - 87}
+                y={roofY - 35}
+                width={18}
+                height={3}
+                fill="#475569"
+              />
+
+              <text
+                x={buildingLeft + buildingWidth / 2}
+                y={roofY - 14}
+                textAnchor="middle"
+                className="fill-brand-navy-400 text-[8.5px] font-bold uppercase tracking-widest font-display select-none"
+              >
+                ÇATI KATI ORTAK ALANI
+              </text>
+            </g>
+            
+            {/* 2. BUILDING FLOORS */}
+            {floors.length === 0 ? (
+              <g>
+                {/* Technical wireframe placeholder sitting exactly on top of Zemin Kotu */}
+                <rect
+                  x={buildingLeft}
+                  y={roofY}
                   width={buildingWidth}
                   height={floorHeight - 5}
+                  fill="rgba(29, 47, 71, 0.01)"
+                  stroke="#cbd5e1"
+                  strokeWidth="1"
+                  strokeDasharray="4,4"
+                  rx="4"
                 />
-              );
-            })
+                <path
+                  d={`M ${buildingLeft} ${roofY} L ${buildingLeft + buildingWidth} ${roofY + floorHeight - 5} M ${buildingLeft + buildingWidth} ${roofY} L ${buildingLeft} ${roofY + floorHeight - 5}`}
+                  stroke="rgba(29, 47, 71, 0.015)"
+                  strokeWidth="0.5"
+                />
+                <foreignObject x={buildingLeft + 30} y={roofY + 12} width={buildingWidth - 60} height={floorHeight - 35}>
+                  <div className="w-full h-full flex flex-col items-center justify-center text-center select-none">
+                    <span className="text-[10px] font-bold font-display uppercase tracking-widest text-brand-navy-800">
+                      Bina Modeli Boş
+                    </span>
+                    <span className="text-[8.5px] font-medium leading-relaxed text-brand-navy-450 mt-0.5 max-w-[340px] block">
+                      Soldaki pafta şablonlarından birini uygulayın veya yukarıdaki araç çubuğunu kullanarak ilk katınızı yerleştirin.
+                    </span>
+                  </div>
+                </foreignObject>
+              </g>
+            ) : (
+              floors.map((floor, index) => {
+                const y = groundY - topKots[floor.id] * SCALE;
+                const height = (floor.heightMeter ?? 3.0) * SCALE;
+                const bottomKot = bottomKots[floor.id];
+                return (
+                  <FloorRow
+                    key={floor.id}
+                    floor={floor}
+                    maxLevel={0}
+                    y={y}
+                    width={buildingWidth}
+                    height={height - 5}
+                    bottomKot={bottomKot}
+                    onOpenQuickAdd={(floorId, x, y) => {
+                      setActiveQuickAdd(prev => (prev?.floorId === floorId ? null : { floorId, x, y }));
+                    }}
+                  />
+                );
+              })
+            )}
+
+            {/* 3. ZEMIN KOTU REFERANS ÇİZGİSİ */}
+            <g>
+              {/* Single clean reference line */}
+              <line
+                x1="20"
+                y1={groundY}
+                x2={canvasWidth - 20}
+                y2={groundY}
+                stroke="#475569"
+                strokeWidth="1"
+                strokeDasharray="6,3"
+                opacity="0.5"
+              />
+
+              {/* Single left-side label — minimal, uppercase, technical */}
+              <text
+                x={buildingLeft - 8}
+                y={groundY - 5}
+                fontSize="7"
+                fontWeight="600"
+                fill="#475569"
+                fontFamily="Outfit, Inter"
+                textAnchor="end"
+                opacity="0.7"
+                className="select-none"
+              >
+                ZEMİN KOTU
+              </text>
+            </g>
+
+            {/* 4. SHEET TITLE BLOCK (PAFTA ANTETİ) - standard CAD block details */}
+            <g transform={`translate(${buildingLeft + buildingWidth - 110}, ${canvasHeight - 48})`} className="opacity-75 select-none">
+              {/* Border block */}
+              <rect x="0" y="0" width="110" height="38" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.75" rx="3" />
+              <line x1="0" y1="12" x2="110" y2="12" stroke="#cbd5e1" strokeWidth="0.5" />
+              <line x1="0" y1="25" x2="110" y2="25" stroke="#cbd5e1" strokeWidth="0.5" />
+              <line x1="55" y1="12" x2="55" y2="38" stroke="#cbd5e1" strokeWidth="0.5" />
+              
+              {/* Technical typography texts */}
+              <text x="5" y="8.5" fontSize="6.5" fontWeight="bold" fill="#475569" fontFamily="Inter" tracking-wider="true">PAFTA: K-101</text>
+              <text x="5" y="19.5" fontSize="5.5" fontWeight="semibold" fill="#64748b" fontFamily="Inter">ÖLÇEK: 1/100</text>
+              <text x="60" y="19.5" fontSize="5.5" fontWeight="semibold" fill="#64748b" fontFamily="Inter">REV: R01</text>
+              <text x="5" y="32" fontSize="5.5" fontWeight="semibold" fill="#64748b" fontFamily="Inter">TARİH: {new Date().toLocaleDateString('tr-TR')}</text>
+              <text x="60" y="32" fontSize="5.5" fontWeight="bold" fill="#1d2f47" fontFamily="Outfit, Inter">KESİT</text>
+            </g>
+          </svg>
+          {activeQuickAdd && (
+            <>
+              {/* Transparent backdrop overlay to close dropdown on click-away */}
+              <div 
+                className="fixed inset-0 z-40 bg-transparent" 
+                onClick={() => setActiveQuickAdd(null)} 
+              />
+              <div
+                className="absolute z-50 bg-white rounded-xl border border-brand-sand-200 shadow-xl py-1 min-w-[130px] max-h-[220px] overflow-y-auto"
+                style={{ left: `${activeQuickAdd.x}px`, top: `${activeQuickAdd.y}px` }}
+              >
+                {QUICK_ADD_ITEMS.map(({ type, label }) => {
+                  const Icon = getElementIcon(type);
+                  return (
+                    <button
+                      key={type}
+                      onClick={() => {
+                        addElementToFloor(activeQuickAdd.floorId, type);
+                        setActiveQuickAdd(null);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold text-brand-navy-800 hover:bg-brand-sand-50 transition-colors text-left"
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
-
-          {/* 3. ZEMIN KOTU REFERANS ÇİZGİSİ */}
-          <g>
-            {/* Single clean reference line */}
-            <line
-              x1="20"
-              y1={groundY}
-              x2={canvasWidth - 20}
-              y2={groundY}
-              stroke="#475569"
-              strokeWidth="1"
-              strokeDasharray="6,3"
-              opacity="0.5"
-            />
-
-            {/* Single left-side label — minimal, uppercase, technical */}
-            <text
-              x={buildingLeft - 8}
-              y={groundY - 5}
-              fontSize="7"
-              fontWeight="600"
-              fill="#475569"
-              fontFamily="Outfit, Inter"
-              textAnchor="end"
-              opacity="0.7"
-              className="select-none"
-            >
-              ZEMİN KOTU
-            </text>
-          </g>
-
-          {/* 4. SHEET TITLE BLOCK (PAFTA ANTETİ) - standard CAD block details */}
-          <g transform={`translate(${buildingLeft + buildingWidth - 110}, ${canvasHeight - 48})`} className="opacity-75 select-none">
-            {/* Border block */}
-            <rect x="0" y="0" width="110" height="38" fill="#ffffff" stroke="#cbd5e1" strokeWidth="0.75" rx="3" />
-            <line x1="0" y1="12" x2="110" y2="12" stroke="#cbd5e1" strokeWidth="0.5" />
-            <line x1="0" y1="25" x2="110" y2="25" stroke="#cbd5e1" strokeWidth="0.5" />
-            <line x1="55" y1="12" x2="55" y2="38" stroke="#cbd5e1" strokeWidth="0.5" />
-            
-            {/* Technical typography texts */}
-            <text x="5" y="8.5" fontSize="6.5" fontWeight="bold" fill="#475569" fontFamily="Inter" tracking-wider="true">PAFTA: K-101</text>
-            <text x="5" y="19.5" fontSize="5.5" fontWeight="semibold" fill="#64748b" fontFamily="Inter">ÖLÇEK: 1/100</text>
-            <text x="60" y="19.5" fontSize="5.5" fontWeight="semibold" fill="#64748b" fontFamily="Inter">REV: R01</text>
-            <text x="5" y="32" fontSize="5.5" fontWeight="semibold" fill="#64748b" fontFamily="Inter">TARİH: {new Date().toLocaleDateString('tr-TR')}</text>
-            <text x="60" y="32" fontSize="5.5" fontWeight="bold" fill="#1d2f47" fontFamily="Outfit, Inter">KESİT</text>
-          </g>
-        </svg>
+        </div>
       </div>
 
       {/* Legend & Details */}

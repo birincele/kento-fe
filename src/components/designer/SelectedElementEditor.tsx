@@ -29,7 +29,8 @@ export const SelectedElementEditor: React.FC = () => {
     updateSelectedElement, 
     saveSelectedElement, 
     deleteSelectedElement,
-    selectElement 
+    selectElement,
+    updateFloorHeight
   } = useOfferDesignerStore();
 
   const [targetFloorId, setTargetFloorId] = useState<string>('');
@@ -39,16 +40,57 @@ export const SelectedElementEditor: React.FC = () => {
 
   if (!selectedElement || !selectedFloorId) {
     return (
-      <div className="bg-white rounded-2xl border border-brand-sand-200/60 shadow-[0_1px_4px_rgba(15,23,42,0.025)] p-6 text-center select-none flex flex-col justify-center items-center min-h-[300px]">
-        <div className="w-12 h-12 rounded-2xl bg-brand-sand-50 flex items-center justify-center mb-4 border border-brand-sand-200/40">
-          <Info className="w-5 h-5 text-brand-navy-400 stroke-[1.75]" />
+      <div className="bg-white rounded-2xl border border-brand-sand-200/60 shadow-[0_1px_4px_rgba(15,23,42,0.025)] p-4 flex flex-col gap-4 animate-fade-in select-none">
+        <div>
+          <h3 className="text-[11px] font-bold font-display text-brand-navy-950 uppercase tracking-wider">
+            Bina Kat Yükseklikleri
+          </h3>
+          <p className="text-[9px] font-semibold text-brand-navy-400 uppercase tracking-wider mt-0.5">
+            Kat Yüksekliklerini Özelleştir
+          </p>
         </div>
-        <h3 className="text-xs font-bold font-display text-brand-navy-950 uppercase tracking-wider mb-2">
-          Bölüm Seçilmedi
-        </h3>
-        <p className="text-[11px] text-brand-navy-450 leading-relaxed max-w-[200px] mx-auto">
-          Düzenlemek, kopyalamak veya silmek için bina şemasındaki herhangi bir bölüme tıklayın.
-        </p>
+        
+        <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          {project.floors.map((floor) => (
+            <div key={floor.id} className="flex items-center justify-between p-2 bg-brand-sand-50/50 rounded-xl border border-brand-sand-200/40 hover:bg-brand-sand-50 transition-colors">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-bold text-brand-navy-950">{floor.name}</span>
+                <span className="text-[8px] font-semibold text-brand-navy-400 uppercase">
+                  {floor.isBasement ? 'Bodrum Kat' : 'Normal Kat'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  step="0.05"
+                  min="1.5"
+                  max="6.0"
+                  value={floor.heightMeter ?? 3.0}
+                  onChange={(e) => updateFloorHeight(floor.id, Number(e.target.value) || 3.0)}
+                  className="w-14 text-xs font-bold text-brand-navy-950 border border-brand-sand-200 rounded-lg px-1.5 py-0.5 bg-white text-center focus:outline-none focus:ring-2 focus:ring-brand-navy-200 transition-all"
+                />
+                <span className="text-[10px] font-semibold text-brand-navy-500">m</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        
+        <div className="bg-brand-sand-50/40 border border-brand-sand-200/50 rounded-xl p-2.5 text-[9px] text-brand-navy-450 leading-normal">
+          <Info className="w-3.5 h-3.5 inline mr-1 text-brand-navy-400" />
+          Her katın yüksekliği kendi bağımsız değerine göre çizilir ve kat kotları buna göre otomatik hesaplanır.
+        </div>
+        
+        <div className="border-t border-brand-sand-200/60 pt-3 text-center flex flex-col justify-center items-center">
+          <div className="w-8 h-8 rounded-xl bg-brand-sand-50 flex items-center justify-center mb-2 border border-brand-sand-200/40">
+            <Info className="w-4 h-4 text-brand-navy-400 stroke-[1.75]" />
+          </div>
+          <h4 className="text-[10px] font-bold font-display text-brand-navy-950 uppercase tracking-wider mb-1">
+            Bölüm Düzenleme
+          </h4>
+          <p className="text-[9.5px] text-brand-navy-455 leading-relaxed max-w-[180px] mx-auto">
+            Herhangi bir bağımsız bölümün detaylarını (brüt/net alan, hak sahibi, oda tipi) düzenlemek için bina şemasındaki bölüme tıklayın.
+          </p>
+        </div>
       </div>
     );
   }

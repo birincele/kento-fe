@@ -47,6 +47,7 @@ export interface Floor {
   level: number; // Negative for basement, 0 for ground, positive for normal floors
   isBasement: boolean;
   elements: BuildingElement[];
+  heightMeter: number;
 }
 
 export interface ZoningInfo {

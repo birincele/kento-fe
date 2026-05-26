@@ -3,6 +3,15 @@ import { Project, Floor, BuildingElement, Owner, Offer, ElementType, ZoningInfo,
 import { projectService } from '../services/projectService';
 import { createDefaultElement, createBuildingElement } from '../utils/elementFactory';
 
+const getDefaultFloorHeight = (name: string, level: number, isBasement: boolean): number => {
+  const norm = name.toLowerCase();
+  if (norm.includes('zemin')) return 3.10;
+  if (norm.includes('çatı') || norm.includes('penthouse') || norm.includes('dublex') || norm.includes('dubleks')) return 2.60;
+  if (norm.includes('otopark')) return 3.00;
+  if (isBasement) return 3.20;
+  return 3.00; // Normal Kat
+};
+
 interface OfferDesignerState {
   project: Project | null;
   loading: boolean;
@@ -35,6 +44,7 @@ interface OfferDesignerState {
   addFloor: (isBasement: boolean) => void;
   removeFloor: (floorId: string) => void;
   moveFloor: (floorId: string, direction: 'up' | 'down') => void;
+  updateFloorHeight: (floorId: string, height: number) => void;
   
   // Owner Actions
   addOwner: (owner: Omit<Owner, 'id'>) => void;
@@ -506,6 +516,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         level: newLevel,
         isBasement,
         elements: [],
+        heightMeter: isBasement ? 3.20 : (newLevel === 0 ? 3.10 : 3.00),
       };
 
       // Sort floors dynamically: highest level first
@@ -553,16 +564,18 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
       const currentFloor = floors[index];
       const targetFloor = floors[targetIndex];
 
-      // Swap level, isBasement, and name
+      // Swap level, isBasement, name, and heightMeter
       const tempLevel = currentFloor.level;
       const tempIsBasement = currentFloor.isBasement;
       const tempName = currentFloor.name;
+      const tempHeightMeter = currentFloor.heightMeter;
 
       floors[index] = {
         ...currentFloor,
         level: targetFloor.level,
         isBasement: targetFloor.isBasement,
         name: targetFloor.name,
+        heightMeter: targetFloor.heightMeter,
       };
 
       floors[targetIndex] = {
@@ -570,6 +583,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         level: tempLevel,
         isBasement: tempIsBasement,
         name: tempName,
+        heightMeter: tempHeightMeter,
       };
 
       const sortedFloors = floors.sort((a, b) => b.level - a.level);
@@ -578,6 +592,22 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         project: {
           ...state.project,
           floors: sortedFloors,
+        },
+      };
+    });
+  },
+
+  updateFloorHeight: (floorId, height) => {
+    set((state) => {
+      if (!state.project) return {};
+      const updatedFloors = state.project.floors.map((floor) => {
+        if (floor.id !== floorId) return floor;
+        return { ...floor, heightMeter: height };
+      });
+      return {
+        project: {
+          ...state.project,
+          floors: updatedFloors,
         },
       };
     });
@@ -991,12 +1021,17 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         return;
     }
 
+    const floorsWithHeights = floors.map(f => ({
+      ...f,
+      heightMeter: f.heightMeter ?? getDefaultFloorHeight(f.name, f.level, f.isBasement)
+    }));
+
     set((state) => {
       if (!state.project) return {};
       return {
         project: {
           ...state.project,
-          floors,
+          floors: floorsWithHeights,
         },
         selectedElement: null,
         selectedFloorId: null,

@@ -47,7 +47,6 @@ const COMMON_ELEMENTS: PaletteItem[] = [
   { type: 'parking',   label: 'Otopark',     icon: Car,          colorClass: 'bg-slate-50/80 text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50' },
   { type: 'shelter',   label: 'Sığınak',     icon: Shield,       colorClass: 'bg-stone-50/80 text-stone-600 border-stone-200 hover:border-stone-400 hover:bg-stone-50' },
   { type: 'hallway',   label: 'Kat Holü',    icon: DoorOpen,     colorClass: 'bg-slate-50/80 text-slate-600 border-slate-200 hover:border-slate-400 hover:bg-slate-50' },
-  { type: 'shaft',     label: 'Şaft',        icon: Zap,          colorClass: 'bg-zinc-50/80 text-zinc-650 border-zinc-200 hover:border-zinc-400 hover:bg-zinc-50' },
   { type: 'technical', label: 'Teknik Alan', icon: Settings,     colorClass: 'bg-zinc-50/80 text-zinc-600 border-zinc-200 hover:border-zinc-400 hover:bg-zinc-50' },
   { type: 'common',    label: 'Ortak Alan',  icon: Users,        colorClass: 'bg-violet-50/80 text-violet-750 border-violet-200 hover:border-violet-400 hover:bg-violet-50' },
 ];

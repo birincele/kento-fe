@@ -802,22 +802,6 @@ export const ProfitAnalysisPage: React.FC<ProfitAnalysisPageProps> = ({ onNaviga
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-brand-gold-700 bg-brand-gold-50 border border-brand-gold-200 px-3 py-1.5 rounded-full">
-            <Award className="w-4 h-4" />
-            Pro Sürüm
-          </div>
-          <button
-            onClick={() => {
-              setShowPdfReport(true);
-              setTimeout(() => {
-                window.print();
-              }, 100);
-            }}
-            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-4 py-2 rounded-xl shadow-[0_2px_8px_rgba(16,185,129,0.15)] hover:shadow-[0_4px_12px_rgba(16,185,129,0.25)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            PDF Rapor Al
-          </button>
           <button
             onClick={() => setShowReport(true)}
             className="flex items-center gap-1.5 bg-brand-navy-950 hover:bg-brand-navy-800 text-white font-semibold text-xs px-4 py-2 rounded-xl shadow-[0_2px_8px_rgba(15,23,42,0.15)] hover:shadow-[0_4px_12px_rgba(15,23,42,0.25)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"

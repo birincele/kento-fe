@@ -30,22 +30,29 @@ export const FacadeCanvas: React.FC = () => {
   const { theme, colors } = config;
 
   const floors = project.floors;
-  const normalFloors = floors.filter(f => !f.isBasement && f.level > 0);
-  const basementFloors = floors.filter(f => f.isBasement);
-  const hasGround = floors.some(f => f.level === 0 && !f.isBasement);
-  
-  const totalAboveGround = normalFloors.length + (hasGround ? 1 : 0);
+  const aboveGroundFloors = floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => a.level - b.level);
+  const totalAboveGround = aboveGroundFloors.length;
   
   // Base SVG Dimensions
   const buildingWidth = 320;
-  const floorHeight = 60;
-  const groundFloorHeight = 80;
   const roofHeight = theme === 'classic' || theme === 'modern' ? 60 : 20;
+  const SCALE = 20; // pixels per meter
   
+  const bottomKots: Record<string, number> = {};
+  const topKots: Record<string, number> = {};
+  
+  let currentBottom = 0;
+  aboveGroundFloors.forEach(f => {
+    bottomKots[f.id] = currentBottom;
+    topKots[f.id] = currentBottom + (f.heightMeter ?? 3.0);
+    currentBottom = topKots[f.id];
+  });
+  
+  const totalAboveGroundHeight = currentBottom * SCALE;
   const canvasWidth = 840;
-  const canvasHeight = roofHeight + (normalFloors.length * floorHeight) + (hasGround ? groundFloorHeight : 0) + 120;
+  const canvasHeight = roofHeight + totalAboveGroundHeight + 120;
   const buildingLeft = (canvasWidth - buildingWidth) / 2;
-  const groundY = roofHeight + (normalFloors.length * floorHeight) + (hasGround ? groundFloorHeight : 0);
+  const groundY = roofHeight + totalAboveGroundHeight;
 
   const handleColorChange = (key: keyof typeof colors, value: string) => {
     updateFacadeConfig({
@@ -319,14 +326,13 @@ export const FacadeCanvas: React.FC = () => {
                   />
                 )}
 
-                {/* Normal Floors */}
-                {normalFloors.slice().reverse().map((floor, i) => {
-                  const y = roofHeight + (i * floorHeight);
-                  return renderFloor(floor.level, y, floorHeight, false);
+                {/* Above Ground Floors (highest level first) */}
+                {aboveGroundFloors.slice().reverse().map((floor) => {
+                  const y = groundY - topKots[floor.id] * SCALE;
+                  const h = (floor.heightMeter ?? 3.0) * SCALE;
+                  const isGround = floor.level === 0;
+                  return renderFloor(floor.level, y, h, isGround);
                 })}
-
-                {/* Ground Floor */}
-                {hasGround && renderFloor(0, roofHeight + (normalFloors.length * floorHeight), groundFloorHeight, true)}
               </g>
             )}
           </svg>

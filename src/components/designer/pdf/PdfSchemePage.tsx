@@ -15,7 +15,6 @@ const COMMON_AREA_TYPES = new Set<ElementType>([
   'elevator',
   'shelter',
   'hallway',
-  'shaft',
   'common',
   'technical'
 ]);
@@ -32,11 +31,30 @@ const getSoftRgba = (hexColor: string, alpha = 0.15): string => {
 };
 
 export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
-  // Sort floors: top floors first, basement last
+  // Sort floors: top floors first, basement last (level descending)
   const sortedFloors = [...project.floors].sort((a, b) => b.level - a.level);
   
-  const normalFloors = project.floors.filter(f => !f.isBasement);
-  const maxLevel = normalFloors.reduce((max, f) => (f.level > max ? f.level : max), 0);
+  const aboveGroundFloors = project.floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => a.level - b.level);
+  const basementFloors = project.floors.filter(f => f.isBasement).sort((a, b) => b.level - a.level);
+
+  const bottomKots: Record<string, number> = {};
+  const topKots: Record<string, number> = {};
+
+  // Above ground
+  let currentBottom = 0;
+  aboveGroundFloors.forEach(f => {
+    bottomKots[f.id] = currentBottom;
+    topKots[f.id] = currentBottom + (f.heightMeter ?? 3.0);
+    currentBottom = topKots[f.id];
+  });
+
+  // Basement
+  let currentTop = 0;
+  basementFloors.forEach(f => {
+    topKots[f.id] = currentTop;
+    bottomKots[f.id] = currentTop - (f.heightMeter ?? 3.2);
+    currentTop = bottomKots[f.id];
+  });
 
   // SVG dimensions
   const svgWidth = 580;
@@ -44,20 +62,22 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
   const buildingLeft = 80;
   const buildingWidth = 380;
 
-  const totalFloorsCount = project.floors.length;
-  const N = Math.max(totalFloorsCount, 1);
   const buildingTopY = 80;
   const buildingBottomY = 320;
   const availableHeight = buildingBottomY - buildingTopY;
-  const fSpacing = availableHeight / N;
-  const fHeight = fSpacing - 4; // gap between floors
+
+  // Calculate dynamic scale factor (pixels per meter)
+  const totalHeightMeters = project.floors.reduce((sum, f) => sum + (f.heightMeter ?? 3.0), 0);
+  const scale = totalHeightMeters > 0 ? availableHeight / totalHeightMeters : 1;
 
   // Determine ground line position
-  // Find floor level = 0 or first basement index
-  const basementIdx = sortedFloors.findIndex(f => f.isBasement || f.level < 0);
-  const groundY = basementIdx !== -1 
-    ? buildingTopY + basementIdx * fSpacing - 2
-    : buildingBottomY;
+  const totalBasementHeightMeters = basementFloors.reduce((sum, f) => sum + (f.heightMeter ?? 3.2), 0);
+  const groundY = buildingBottomY - totalBasementHeightMeters * scale;
+
+  const formatKot = (val: number): string => {
+    if (Math.abs(val) < 0.001) return '±0.00';
+    return (val > 0 ? '+' : '') + val.toFixed(2);
+  };
 
   return (
     <div className="pdf-page flex flex-col justify-between bg-white text-slate-900 select-text p-[16mm] min-h-[297mm] w-[210mm] box-border">
@@ -124,7 +144,10 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
 
             {/* Render each floor row */}
             {sortedFloors.map((floor, fIdx) => {
-              const y = buildingTopY + fIdx * fSpacing;
+              const y = groundY - topKots[floor.id] * scale;
+              const h = (floor.heightMeter ?? 3.0) * scale;
+              const fHeight = h - 3; // gap between floors
+              const bottomKot = bottomKots[floor.id];
               const elWidths = normalizeElementWidths(floor.elements, buildingWidth, 45);
               let curX = buildingLeft;
 
@@ -215,30 +238,49 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                     );
                   })}
 
-                  {/* Left Side Floor Elevation Tag */}
+                  {/* Left Side Floor Elevation Tag (Bottom Kot) */}
                   <text
                     x={buildingLeft - 6}
-                    y={y + fHeight / 2 + 3}
+                    y={y + fHeight + 2.5}
                     textAnchor="end"
-                    className="text-[8px] font-bold fill-slate-500 font-display"
+                    className="text-[7px] font-bold fill-slate-500 font-display"
                   >
-                    {floor.isBasement ? '-' : '+'}{(floor.level * 3.0).toFixed(1)}m
+                    {formatKot(bottomKot)}m
                   </text>
 
-                  {/* Right Side Floor Name and Total area */}
+                  {/* Left Side Floor Elevation Tag (Top Kot for the top floor only) */}
+                  {fIdx === 0 && (
+                    <text
+                      x={buildingLeft - 6}
+                      y={y + 2.5}
+                      textAnchor="end"
+                      className="text-[7px] font-bold fill-slate-500 font-display"
+                    >
+                      {formatKot(bottomKot + floor.heightMeter)}m
+                    </text>
+                  )}
+
+                  {/* Right Side Floor Details */}
                   <text
                     x={buildingLeft + buildingWidth + 8}
-                    y={y + fHeight / 2 - 1}
+                    y={y + fHeight / 2 - 4}
                     className="text-[8px] font-bold fill-slate-800 font-display"
                   >
                     {floor.name}
                   </text>
                   <text
                     x={buildingLeft + buildingWidth + 8}
-                    y={y + fHeight / 2 + 7}
-                    className="text-[6.5px] font-semibold fill-slate-500 font-display"
+                    y={y + fHeight / 2 + 3}
+                    className="text-[6px] font-semibold fill-slate-500 font-display"
                   >
-                    {floorTotalGross} m²
+                    {floor.isBasement ? 'Bodrum' : 'Normal'} Kat • H: {(floor.heightMeter ?? 3.0).toFixed(2)}m • Kot: {formatKot(bottomKot)}
+                  </text>
+                  <text
+                    x={buildingLeft + buildingWidth + 8}
+                    y={y + fHeight / 2 + 10}
+                    className="text-[6.5px] font-bold fill-slate-600 font-display"
+                  >
+                    Toplam: {floorTotalGross} m²
                   </text>
                 </g>
               );

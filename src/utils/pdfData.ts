@@ -41,7 +41,6 @@ const COMMON_TYPES = new Set([
   'elevator',
   'shelter',
   'hallway',
-  'shaft',
   'common',
   'technical'
 ]);
