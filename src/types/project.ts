@@ -1,0 +1,98 @@
+export type OwnerType = 'contractor' | 'landowner' | 'common';
+
+export interface Owner {
+  id: string;
+  name: string;
+  type: OwnerType;
+  color: string; // Hex color code
+}
+
+export type ElementType =
+  | 'apartment'  // Daire
+  | 'terrace'    // Teras
+  | 'shop'       // Dükkan
+  | 'duplex'     // Dubleks
+  | 'office'     // Ofis
+  | 'warehouse'  // Depo
+  | 'penthouse'  // Çatı Piyesi
+  | 'balcony'    // Balkon
+  // Ortak / Teknik
+  | 'stairs'     // Merdiven
+  | 'parking'    // Otopark
+  | 'elevator'   // Asansör
+  | 'shelter'    // Sığınak
+  | 'hallway'    // Kat Holü
+  | 'shaft'      // Şaft
+  | 'common'     // Ortak Alan
+  | 'technical'; // Teknik Alan
+
+export interface BuildingElement {
+  id: string;
+  name: string; // e.g. "Daire 3", "Merdiven"
+  type: ElementType;
+  grossM2: number;
+  netM2: number;
+  facade: string; // e.g. "Kuzey", "Güney-Doğu", "Ortak"
+  ownerId: string; // References Owner.id
+  hasBalcony: boolean;
+  note: string;
+  order: number; // Sorting order in the floor
+  roomLayout?: string; // e.g. "1+1", "2+1", "3+1"
+  includeInShareCalculation?: boolean; // independent -> true, common/technical -> false
+}
+
+export interface Floor {
+  id: string;
+  name: string; // e.g. "1. Bodrum Kat", "Zemin Kat", "3. Normal Kat"
+  level: number; // Negative for basement, 0 for ground, positive for normal floors
+  isBasement: boolean;
+  elements: BuildingElement[];
+}
+
+export interface ZoningInfo {
+  emsal: string; // Emsal / KAKS
+  taks: string;  // TAKS
+  katAdedi: string; // Kat adedi
+  yapiNizami: string; // Yapı nizamı
+  cekmeMesafeleri: string; // Çekme mesafeleri
+  imarNotu: string; // İmar notu
+}
+
+export interface Offer {
+  id: string;
+  name: string; // e.g. "Teklif A", "Teklif B"
+  contractorSharePercent: number; // e.g. 45
+  landOwnerSharePercent: number;  // e.g. 55
+  note: string;
+}
+
+export type FacadeTheme = 'modern' | 'minimal' | 'classic' | 'glass-balcony' | 'commercial' | 'luxury';
+
+export interface FacadeConfig {
+  theme: FacadeTheme;
+  colors: {
+    main: string;
+    balcony: string;
+    glass: string;
+    ground: string;
+  };
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  city: string;
+  district: string;
+  blockNo: string;  // Ada
+  sheetNo: string;  // Pafta
+  parcelNo: string; // Parsel
+  landArea: number; // Arsa Alanı
+  contractorCompany: string; // Müteahhit Firma
+  date: string;
+  zoningInfo: ZoningInfo;
+  offers: Offer[];
+  activeOfferId: string; // Currently active offer
+  owners: Owner[];
+  floors: Floor[];
+  facadeConfig?: FacadeConfig; // Optional facade config
+}

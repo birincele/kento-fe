@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply text-brand-navy-950 bg-brand-sand-50 font-sans;
+  }
+}
+
+/* Custom Scrollbar for canvas and details */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-brand-navy-100 rounded-full hover:bg-brand-navy-200 transition-colors;
+}
+
+/* Dragging visual adjustments */
+.dragging-active {
+  cursor: grabbing !important;
+}
+
+/* Screen style for A4 PDF Pages */
+.pdf-page {
+  width: 210mm;
+  height: 297mm;
+  min-height: 297mm;
+  padding: 16mm;
+  margin: 0 auto;
+  background: white;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+
+/* Print Stylesheet for PDF Output */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    background-color: white !important;
+    color: black !important;
+  }
+
+  /* Reset React root & layout containers for normal block flow in print */
+  #root, 
+  .min-h-screen, 
+  .flex, 
+  .flex-col {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+
+  .pdf-page {
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    padding: 16mm !important;
+    margin: 0 auto !important;
+    background: white !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  .pdf-page:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Force display colors on print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
