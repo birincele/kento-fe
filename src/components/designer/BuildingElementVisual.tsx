@@ -61,7 +61,7 @@ export const BuildingElementVisual: React.FC<BuildingElementVisualProps> = ({
     <div
       title={tooltipText}
       onClick={!isPdfPreview ? onSelect : undefined}
-      className={`w-full h-full rounded p-1.5 flex flex-col justify-between border select-none transition-all relative group overflow-hidden ${
+      className={`w-full h-full rounded py-1 px-1.5 flex flex-col justify-between border select-none transition-all relative group overflow-hidden ${
         isPdfPreview ? '' : isSelected
           ? 'ring-1.5 ring-brand-navy-800 border-transparent shadow-sm'
           : 'hover:shadow-sm cursor-pointer'
@@ -73,12 +73,12 @@ export const BuildingElementVisual: React.FC<BuildingElementVisualProps> = ({
       }}
     >
       {/* Top Row: Icon, Name, Rights Holder Badge */}
-      <div className="flex justify-between items-start gap-1">
-        <div className="flex items-center gap-1 min-w-0 w-full justify-center">
-          <Icon className={`w-3.5 h-3.5 text-brand-navy-600 shrink-0 opacity-80 stroke-[1.75] ${isCommonArea ? 'w-5 h-5 mx-auto' : ''}`} />
+      <div className="flex justify-between items-start gap-0.5">
+        <div className="flex items-center gap-0.5 min-w-0 w-full justify-center">
+          <Icon className={`w-3 h-3 text-brand-navy-600 shrink-0 opacity-80 stroke-[1.75] ${isCommonArea ? 'w-4 h-4 mx-auto' : ''}`} />
           {!isCommonArea && (
             <span
-              className="text-[9px] font-bold text-brand-navy-950 leading-tight tracking-tight truncate"
+              className="text-[8.5px] font-bold text-brand-navy-950 leading-none tracking-tight truncate"
             >
               {element.name}
             </span>
@@ -86,7 +86,7 @@ export const BuildingElementVisual: React.FC<BuildingElementVisualProps> = ({
         </div>
         {!isCommonArea && owner && (
           <div
-            className="w-4 h-4 rounded-sm shrink-0 flex items-center justify-center text-[8px] font-bold text-white shadow-sm"
+            className="w-3.5 h-3.5 rounded-sm shrink-0 flex items-center justify-center text-[7.5px] font-bold text-white shadow-sm"
             style={{ backgroundColor: owner.color }}
           >
             {ownerInitial}
@@ -95,31 +95,31 @@ export const BuildingElementVisual: React.FC<BuildingElementVisualProps> = ({
       </div>
 
       {/* Middle Row: Type Label and Facade */}
-      <div className="flex flex-col gap-0.5 mt-auto mb-1">
+      <div className="flex flex-col gap-0 mt-auto mb-0.5">
         {!isCommonArea && (
-          <span className="text-[8.5px] font-semibold text-brand-navy-700 opacity-90 truncate">
+          <span className="text-[8px] font-semibold text-brand-navy-700 opacity-90 truncate leading-tight">
             {typeLabel}
           </span>
         )}
         {facadeLabel && !isCommonArea && (
-          <span className="text-[7.5px] text-brand-navy-500 uppercase tracking-wider truncate">
+          <span className="text-[7px] text-brand-navy-500 uppercase tracking-wider truncate leading-tight">
             {facadeLabel}
           </span>
         )}
       </div>
 
       {/* Bottom Row: Area and Balcony */}
-      <div className="flex items-center gap-1 flex-wrap">
-        <span className="text-[8.5px] font-bold text-brand-navy-800 bg-white/70 px-1 py-0.5 rounded-sm shrink-0 border border-brand-navy-100/50 leading-none shadow-sm">
+      <div className="flex items-center gap-1 flex-wrap shrink-0">
+        <span className="text-[8px] font-bold text-brand-navy-800 bg-white/70 px-1 py-[1px] rounded-sm shrink-0 border border-brand-navy-100/50 leading-none shadow-sm">
           {element.grossM2} m²
         </span>
         {element.roomLayout && !isCommonArea && (
-          <span className="text-[8px] font-semibold text-brand-navy-600 bg-white/50 px-1 py-0.5 rounded-sm border border-brand-navy-100/30 shrink-0 leading-none">
+          <span className="text-[7.5px] font-semibold text-brand-navy-600 bg-white/50 px-1 py-[1px] rounded-sm border border-brand-navy-100/30 shrink-0 leading-none">
             {element.roomLayout}
           </span>
         )}
         {element.hasBalcony && !isCommonArea && (
-          <span className="text-[7.5px] font-bold text-brand-gold-700 bg-brand-gold-50/80 px-1 py-0.5 rounded-sm border border-brand-gold-200/50 shrink-0 leading-none uppercase tracking-wide">
+          <span className="text-[7px] font-bold text-brand-gold-700 bg-brand-gold-50/80 px-1 py-[1px] rounded-sm border border-brand-gold-200/50 shrink-0 leading-none uppercase tracking-wide">
             BALKON
           </span>
         )}

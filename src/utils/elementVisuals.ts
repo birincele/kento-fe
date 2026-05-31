@@ -3,11 +3,10 @@ import {
   Home,
   Store,
   Building2,
-  Umbrella,
+  Car,
   PanelTop,
   Layers,
   HelpCircle,
-  ExternalLink,
   Zap,
   Users,
 } from 'lucide-react';
@@ -21,6 +20,8 @@ import { ParkingIcon } from '../components/icons/architectural/ParkingIcon';
 import { TechnicalRoomIcon } from '../components/icons/architectural/TechnicalRoomIcon';
 import { ShelterIcon } from '../components/icons/architectural/ShelterIcon';
 import { HallwayIcon } from '../components/icons/architectural/HallwayIcon';
+import { BalconyIcon } from '../components/icons/architectural/BalconyIcon';
+import { TerraceIcon } from '../components/icons/architectural/TerraceIcon';
 
 export const getElementIcon = (type: ElementType): React.ComponentType<any> => {
   switch (type) {
@@ -32,11 +33,11 @@ export const getElementIcon = (type: ElementType): React.ComponentType<any> => {
     case 'elevator': return ElevatorIcon;
     case 'shelter': return ShelterIcon;
     case 'technical': return TechnicalRoomIcon;
-    case 'terrace': return Umbrella;
+    case 'terrace': return TerraceIcon;
     case 'duplex': return Layers;
     case 'warehouse': return PanelTop;
     case 'penthouse': return RoofPenthouseIcon;
-    case 'balcony': return ExternalLink;
+    case 'balcony': return BalconyIcon;
     case 'hallway': return HallwayIcon;
     case 'shaft': return Zap;
     case 'common': return Users;

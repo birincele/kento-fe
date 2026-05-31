@@ -53,8 +53,12 @@ export const PdfAreaTablePage: React.FC<PdfAreaTablePageProps> = ({ project }) =
                   <td className="p-2 font-semibold border-r border-slate-200">{row.floorName}</td>
                   <td className="p-2 font-bold border-r border-slate-200 text-slate-950">{row.elementName}</td>
                   <td className="p-2 border-r border-slate-200">{row.type}</td>
-                  <td className="p-2 border-r border-slate-200 text-right font-bold text-slate-900">{row.grossM2} m²</td>
-                  <td className="p-2 border-r border-slate-200 text-right">{row.netM2} m²</td>
+                  <td className="p-2 border-r border-slate-200 text-right font-bold text-slate-900 text-nowrap">
+                    {row.grossM2} m²
+                  </td>
+                  <td className="p-2 border-r border-slate-200 text-right text-nowrap">
+                    {row.netM2} m²
+                  </td>
                   <td className="p-2 border-r border-slate-200">{row.facade}</td>
                   <td className="p-2 border-r border-slate-200 font-medium">{row.hasBalcony}</td>
                   <td className="p-2 border-r border-slate-200 text-center">{row.isCommon}</td>
@@ -70,6 +74,11 @@ export const PdfAreaTablePage: React.FC<PdfAreaTablePageProps> = ({ project }) =
               ))}
             </tbody>
           </table>
+        </div>
+        
+        {/* Disclaimer Text */}
+        <div className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl text-[9px] text-slate-650 font-medium italic leading-normal select-none">
+          ℹ️ Çatı piyesi ve dubleks alanlar, ilgili bağımsız bölümle bağlantılı kullanım alanı olarak değerlendirilmiş ve hak sahibi paylaşım hesabına dahil edilmiştir.
         </div>
       </div>
 

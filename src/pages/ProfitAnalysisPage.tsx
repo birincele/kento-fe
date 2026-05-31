@@ -35,6 +35,7 @@ import { PdfProfitReport } from '../components/profit/PdfProfitReport';
 
 interface ProfitAnalysisPageProps {
   onNavigate: (page: 'home' | 'designer' | 'profit') => void;
+  onLogout?: () => void;
 }
 
 // ─── Boş başlangıç değeri ─────────────────────────────────────────────────────
@@ -328,7 +329,7 @@ const ServiceFeeGauge: React.FC<{
 
 
 // ─── Ana sayfa ────────────────────────────────────────────────────────────────
-export const ProfitAnalysisPage: React.FC<ProfitAnalysisPageProps> = ({ onNavigate }) => {
+export const ProfitAnalysisPage: React.FC<ProfitAnalysisPageProps> = ({ onNavigate, onLogout }) => {
   const { project } = useOfferDesignerStore();
 
   // Teklif modülünden değerleri çek
@@ -809,6 +810,16 @@ export const ProfitAnalysisPage: React.FC<ProfitAnalysisPageProps> = ({ onNaviga
             <Printer className="w-3.5 h-3.5" />
             Analiz Raporu
           </button>
+
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="flex items-center gap-1.5 bg-white hover:bg-red-50 text-slate-500 hover:text-red-750 border border-slate-200 hover:border-red-200 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 shadow-sm shrink-0 cursor-pointer active:scale-95"
+              title="Sistemden Çıkış Yap"
+            >
+              <span>Çıkış Yap</span>
+            </button>
+          )}
         </div>
       </header>
 

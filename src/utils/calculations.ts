@@ -197,3 +197,132 @@ export const normalizeElementWidths = (
 
   return finalWidths;
 };
+
+export interface ElementVisualCoords {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isRoof: boolean;
+}
+
+export const computeElementCoords = (
+  project: Project,
+  buildingLeft: number,
+  buildingWidth: number,
+  groundY: number,
+  scale: number,
+  minWidthPx: number = 80,
+  gapWidth: number = 80
+): Record<string, ElementVisualCoords> => {
+  const coords: Record<string, ElementVisualCoords> = {};
+  if (!project.floors || project.floors.length === 0) return coords;
+
+  const floors = project.floors;
+  const aboveGroundFloors = floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => a.level - b.level);
+  const basementFloors = floors.filter(f => f.isBasement).sort((a, b) => b.level - a.level);
+
+  const bottomKots: Record<string, number> = {};
+  const topKots: Record<string, number> = {};
+
+  let currentBottom = 0;
+  aboveGroundFloors.forEach(f => {
+    bottomKots[f.id] = currentBottom;
+    topKots[f.id] = currentBottom + (f.heightMeter ?? 3.0);
+    currentBottom = topKots[f.id];
+  });
+
+  let currentTop = 0;
+  basementFloors.forEach(f => {
+    topKots[f.id] = currentTop;
+    bottomKots[f.id] = currentTop - (f.heightMeter ?? 3.2);
+    currentTop = bottomKots[f.id];
+  });
+
+  const sortedFloors = [...floors].sort((a, b) => b.level - a.level);
+
+  const activeBlocks = project.blocks && project.blocks.length > 1 ? project.blocks : [];
+  const numBlocks = activeBlocks.length;
+
+  sortedFloors.forEach((floor, idx) => {
+    const isTop = idx === 0;
+    const isRoofFloor = isTop && (floor.elements.some(el => el.type === 'penthouse') || floor.name.toLowerCase().includes('çatı') || (floor.isDuplex && floor.duplexType === 'upper'));
+
+    const y = groundY - topKots[floor.id] * scale;
+    const h = (floor.heightMeter ?? 3.0) * scale;
+    const height = isRoofFloor ? h : h - 5;
+
+    // Shared layout for basements or single block config
+    if (floor.isBasement || floor.level < 0 || numBlocks <= 1) {
+      let elWidths: number[];
+      if (isRoofFloor) {
+        const count = floor.elements.length;
+        const widthRatio = buildingWidth / 620;
+        const baseWidth = (count === 1 ? 180 : (count === 2 ? 140 : 100)) * widthRatio;
+        elWidths = floor.elements.map(() => baseWidth);
+      } else {
+        elWidths = normalizeElementWidths(floor.elements, buildingWidth, minWidthPx);
+      }
+      const totalWidth = elWidths.reduce((sum, w) => sum + w, 0);
+
+      let currentX = isRoofFloor 
+        ? buildingLeft + (buildingWidth - totalWidth) / 2 
+        : buildingLeft;
+
+      floor.elements.forEach((el, elIdx) => {
+        const elWidth = elWidths[elIdx];
+        coords[el.id] = {
+          x: currentX,
+          y,
+          width: elWidth,
+          height,
+          isRoof: isRoofFloor
+        };
+        currentX += elWidth;
+      });
+    } else {
+      // Multi-block layout for above-ground floors
+      const blockWidth = (buildingWidth - (numBlocks - 1) * gapWidth) / numBlocks;
+
+      activeBlocks.forEach((block, blockIdx) => {
+        const blockElements = floor.elements.filter(el => {
+          if (el.blockId === block.id) return true;
+          if (!el.blockId || !activeBlocks.some(b => b.id === el.blockId)) {
+            return blockIdx === 0;
+          }
+          return false;
+        });
+
+        let elWidths: number[];
+        if (isRoofFloor) {
+          const count = blockElements.length;
+          const widthRatio = blockWidth / 620;
+          const baseWidth = (count === 1 ? 180 : (count === 2 ? 140 : 100)) * widthRatio;
+          elWidths = blockElements.map(() => baseWidth);
+        } else {
+          elWidths = normalizeElementWidths(blockElements, blockWidth, minWidthPx);
+        }
+        const totalWidth = elWidths.reduce((sum, w) => sum + w, 0);
+
+        const blockLeft = buildingLeft + blockIdx * (blockWidth + gapWidth);
+        let currentX = isRoofFloor 
+          ? blockLeft + (blockWidth - totalWidth) / 2 
+          : blockLeft;
+
+        blockElements.forEach((el, elIdx) => {
+          const elWidth = elWidths[elIdx];
+          coords[el.id] = {
+            x: currentX,
+            y,
+            width: elWidth,
+            height,
+            isRoof: isRoofFloor
+          };
+          currentX += elWidth;
+        });
+      });
+    }
+  });
+
+  return coords;
+};

@@ -18,18 +18,34 @@ export const ParkingIcon: React.FC<IconProps> = ({ size = 20, className, ...prop
       className={className}
       {...props}
     >
-      {/* Parking Slot guide lines (slanted bay lines) */}
-      <line x1="2" y1="21" x2="8" y2="3" />
-      <line x1="10" y1="21" x2="16" y2="3" />
-      <line x1="18" y1="21" x2="22" y2="9" strokeDasharray="1,1" />
+      {/* Wheels/Tires (Top-down view rectangles on 4 corners) */}
+      <rect x="4.25" y="5.5" width="1.5" height="3.5" rx="0.5" fill="currentColor" stroke="none" />
+      <rect x="18.25" y="5.5" width="1.5" height="3.5" rx="0.5" fill="currentColor" stroke="none" />
+      <rect x="4.25" y="15" width="1.5" height="3.5" rx="0.5" fill="currentColor" stroke="none" />
+      <rect x="18.25" y="15" width="1.5" height="3.5" rx="0.5" fill="currentColor" stroke="none" />
 
-      {/* Wheel Stop bars */}
-      <line x1="4.5" y1="6" x2="7.5" y2="7" strokeWidth="2" />
-      <line x1="12.5" y1="6" x2="15.5" y2="7" strokeWidth="2" />
+      {/* Side Mirrors */}
+      <path d="M5.75 9H4.5C4.2 9 4 8.8 4 8.5V8" />
+      <path d="M18.25 9H19.5C19.8 9 20 8.8 20 8.5V8" />
 
-      {/* 'P' Sign Symbol */}
-      <rect x="13" y="12" width="8" height="9" rx="1" fill="white" strokeWidth="1.25" />
-      <path d="M16 18V14H18.5C19.3 14 20 14.7 20 15.5C20 16.3 19.3 17 18.5 17H16" />
+      {/* Main Car Body Outline */}
+      <rect x="5.75" y="3.5" width="12.5" height="17" rx="3" />
+
+      {/* Windshield (Front Window) */}
+      <path d="M7 8C7 8 9 7.25 12 7.25C15 7.25 17 8 17 8" />
+      
+      {/* Rear Window */}
+      <path d="M7 16C7 16 9 16.5 12 16.5C15 16.5 17 16 17 16" />
+
+      {/* Side Windows / Cabin lines */}
+      <line x1="7" y1="8.25" x2="7" y2="15.75" />
+      <line x1="17" y1="8.25" x2="17" y2="15.75" />
+
+      {/* Bonnet/Hood Split Line */}
+      <path d="M12 3.5V5.5" strokeDasharray="1,1" />
+
+      {/* Boot/Trunk Line */}
+      <line x1="8" y1="18.25" x2="16" y2="18.25" strokeDasharray="1,1" />
     </svg>
   );
 };

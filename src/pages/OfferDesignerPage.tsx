@@ -19,9 +19,10 @@ import {
 
 interface OfferDesignerPageProps {
   onNavigate: (page: 'home' | 'designer' | 'profit') => void;
+  onLogout?: () => void;
 }
 
-export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate }) => {
+export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate, onLogout }) => {
   const { 
     project, 
     loading, 
@@ -115,9 +116,9 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
     setActiveDragFromFloorId(null);
     if (!over) return;
 
-    const toFloorId = over.data.current?.isFloor 
-      ? (over.id as string) 
-      : (over.data.current?.fromFloorId as string);
+    // Retrieve floorId and blockId from the droppable block area target
+    const toFloorId = over.data.current?.floorId as string;
+    const targetBlockId = over.data.current?.blockId as string;
 
     const isFromPalette = active.data.current?.fromPalette;
     const isFromFloor = active.data.current?.elementId && active.data.current?.fromFloorId;
@@ -128,27 +129,28 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
     let targetIndex = 0;
     const targetFloor = project?.floors.find(f => f.id === toFloorId);
     if (targetFloor) {
-      if (over.data.current?.isFloor) {
-        // Dropped directly on the floor container -> append to end
-        targetIndex = targetFloor.elements.length;
-      } else if (over.data.current?.elementId) {
-        // Dropped over a specific element -> insert at its position
-        const overElId = over.data.current.elementId;
-        const idx = targetFloor.elements.findIndex(el => el.id === overElId);
-        targetIndex = idx !== -1 ? idx : targetFloor.elements.length;
-      }
+      // In multi-block setups, we filter elements on target floor belonging to targetBlockId
+      const blockElements = targetFloor.elements.filter(el => {
+        if (el.blockId === targetBlockId) return true;
+        if (targetFloor.isBasement || targetFloor.level < 0) return true; // shared basement has all elements
+        const firstBlockId = project?.blocks?.[0]?.id;
+        if ((!el.blockId || el.blockId === firstBlockId) && targetBlockId === firstBlockId) return true;
+        return false;
+      });
+      targetIndex = blockElements.length;
     }
 
     if (isFromPalette) {
       const elementType = active.data.current?.type;
-      addElementToFloorAtIndex(toFloorId, elementType, targetIndex);
+      addElementToFloorAtIndex(toFloorId, elementType, targetIndex, targetBlockId);
     } else if (isFromFloor) {
       const elementId = active.data.current.elementId as string;
       const fromFloorId = active.data.current.fromFloorId as string;
+      const currentBlockId = active.data.current.element?.blockId as string;
       
-      if (fromFloorId !== toFloorId) {
-        // Drag across different floors (Requirement 7)
-        moveElementToFloorAtIndex(elementId, fromFloorId, toFloorId, targetIndex);
+      if (fromFloorId !== toFloorId || currentBlockId !== targetBlockId) {
+        // Drag across different floors or different blocks
+        moveElementToFloorAtIndex(elementId, fromFloorId, toFloorId, targetIndex, targetBlockId);
       } else {
         // Sort/reorder within the same floor (Requirement 4)
         if (targetFloor) {
@@ -225,32 +227,6 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto justify-end flex-wrap sm:flex-nowrap">
-            {/* Offer Alternative Selector */}
-            <div className="flex items-center bg-brand-sand-50/50 hover:bg-brand-sand-100/60 border border-brand-sand-200/70 pl-2.5 pr-1.5 py-1 rounded-2xl text-[11px] md:text-xs transition-all duration-200 group shadow-sm shrink-0">
-              <span className="text-[9px] font-bold text-brand-navy-400 uppercase tracking-wider mr-1 select-none">
-                Teklif:
-              </span>
-              <select
-                value={project.activeOfferId}
-                onChange={(e) => setActiveOffer(e.target.value)}
-                className="bg-transparent font-semibold text-brand-navy-950 pr-4 focus:outline-none border-none cursor-pointer appearance-none bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3F%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2020%2020%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M7%209l3%203%203-3%22%20stroke%3D%22%231d2f47%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E')] bg-[length:1.15rem_1.15rem] bg-no-repeat bg-[right_-0.45rem_center] py-0.5"
-              >
-                {project.offers.map((offer) => (
-                  <option key={offer.id} value={offer.id} className="bg-white text-brand-navy-950 font-sans text-xs">
-                    {offer.name}
-                  </option>
-                ))}
-              </select>
-              <div className="w-[1px] h-3.5 bg-brand-sand-200/80 mx-1.5" />
-              <button
-                onClick={() => setIsNewOfferAdding(!isNewOfferAdding)}
-                className="p-1 hover:bg-brand-sand-200/50 rounded-lg text-brand-navy-500 hover:text-brand-navy-950 transition-colors"
-                title="Yeni Alternatif Teklif Ekle"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
-              </button>
-            </div>
-
             <button
               onClick={resetProjectState}
               className="group flex items-center gap-1.5 bg-brand-sand-50/60 hover:bg-brand-sand-100/80 border border-brand-sand-200/80 text-brand-navy-600 hover:text-brand-navy-950 px-2.5 md:px-3 py-1.5 rounded-2xl text-[11px] md:text-xs font-semibold transition-all duration-200 shadow-sm shrink-0"
@@ -267,6 +243,16 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
               <FileText className="w-3.5 h-3.5 stroke-[1.75]" />
               <span>PDF Önizleme / Oluştur</span>
             </button>
+
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                className="flex items-center gap-1.5 bg-white hover:bg-red-50 text-slate-500 hover:text-red-750 border border-slate-200 hover:border-red-200 px-3 py-1.5 rounded-2xl text-[11px] md:text-xs font-bold transition-all duration-200 shadow-sm shrink-0 cursor-pointer active:scale-95"
+                title="Sistemden Çıkış Yap"
+              >
+                <span>Çıkış Yap</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -449,7 +435,7 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
             </div>
           ) : (
             /* ── ŞEMATİK KESİT: 3 kolonlu yerleşim ── */
-            <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_280px] gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr_280px] gap-4 items-start">
 
               {/* COLUMN 1: LEFT PANEL (Sol Panel) */}
               <div className="order-2 lg:order-1">

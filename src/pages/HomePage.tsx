@@ -3,9 +3,10 @@ import { FileText, Calculator, TrendingUp, Compass, Award, ShieldCheck, Landmark
 
 interface HomePageProps {
   onNavigate: (page: 'home' | 'designer' | 'profit') => void;
+  onLogout?: () => void;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
+export const HomePage: React.FC<HomePageProps> = ({ onNavigate, onLogout }) => {
   return (
     <div className="min-h-screen bg-brand-sand-50 relative flex flex-col justify-between overflow-hidden">
       
@@ -22,9 +23,19 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             Kentiva
           </span>
         </div>
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-brand-gold-700 bg-brand-gold-50 border border-brand-gold-200 px-3 py-1.5 rounded-full">
-          <Award className="w-4.5 h-4.5" />
-          Pro Sürüm
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-brand-gold-700 bg-brand-gold-50 border border-brand-gold-200 px-3 py-1.5 rounded-full">
+            <Award className="w-4.5 h-4.5" />
+            Pro Sürüm
+          </div>
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="text-xs font-bold text-slate-500 hover:text-red-650 bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 px-3.5 py-1.5 rounded-full transition-all flex items-center gap-1 cursor-pointer shadow-sm active:scale-95"
+            >
+              Çıkış Yap
+            </button>
+          )}
         </div>
       </header>
 

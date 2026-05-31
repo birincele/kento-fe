@@ -39,6 +39,8 @@ export interface BuildingElement {
   order: number; // Sorting order in the floor
   roomLayout?: string; // e.g. "1+1", "2+1", "3+1"
   includeInShareCalculation?: boolean; // independent -> true, common/technical -> false
+  linkedElementId?: string; // Paired element reference for duplexes
+  blockId?: string; // References Project.blocks[].id or 'shared'
 }
 
 export interface Floor {
@@ -48,6 +50,9 @@ export interface Floor {
   isBasement: boolean;
   elements: BuildingElement[];
   heightMeter: number;
+  isDuplex?: boolean;
+  duplexType?: 'upper' | 'lower';
+  duplexPartnerFloorId?: string;
 }
 
 export interface ZoningInfo {
@@ -89,6 +94,11 @@ export interface GroundLineConfig {
   points: GroundPoint[];
 }
 
+export interface BlockConfig {
+  id: string;
+  name: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -107,4 +117,5 @@ export interface Project {
   floors: Floor[];
   facadeConfig?: FacadeConfig; // Optional facade config
   groundLine?: GroundLineConfig; // Optional ground line configuration
+  blocks?: BlockConfig[]; // Optional list of blocks/towers
 }

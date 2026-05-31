@@ -76,6 +76,8 @@ export const getPdfAreaRows = (project: Project): PdfAreaRow[] => {
       const isCommon = COMMON_TYPES.has(el.type) || el.ownerId === 'common' || owner?.type === 'common';
       const includeInShare = el.includeInShareCalculation ?? !isCommon;
 
+
+
       rows.push({
         floorName: floor.name,
         elementName: el.name,

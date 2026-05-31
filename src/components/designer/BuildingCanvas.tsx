@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
 import { useOfferDesignerStore } from '../../store/offerDesignerStore';
 import { Floor, BuildingElement, Owner } from '../../types/project';
-import { getFloorTotalGrossArea, normalizeElementWidths } from '../../utils/calculations';
+import { getFloorTotalGrossArea, normalizeElementWidths, computeElementCoords } from '../../utils/calculations';
 import { Plus, Trash2, ArrowLeft, ArrowRight, Edit3, ChevronUp, ChevronDown } from 'lucide-react';
 import { ElementType } from '../../types/project';
 import { BuildingElementVisual } from './BuildingElementVisual';
@@ -21,6 +21,7 @@ const QUICK_ADD_ITEMS: { type: ElementType; label: string }[] = [
   { type: 'shop',      label: 'Dükkan' },
   { type: 'office',    label: 'Ofis' },
   { type: 'duplex',    label: 'Dubleks' },
+  { type: 'penthouse', label: 'Çatı Piyesi' },
   { type: 'stairs',    label: 'Merdiven' },
   { type: 'elevator',  label: 'Asansör' },
   { type: 'parking',   label: 'Otopark' },
@@ -120,6 +121,126 @@ const DraggableElementWrapper: React.FC<DraggableElementWrapperProps> = ({
   );
 };
 
+interface FloorBlockAreaProps {
+  floorId: string;
+  blockId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isRoofFloor: boolean;
+  level: number;
+}
+
+const FloorBlockArea: React.FC<FloorBlockAreaProps> = ({
+  floorId,
+  blockId,
+  x,
+  y,
+  width,
+  height,
+  isRoofFloor,
+  level
+}) => {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `${floorId}_${blockId}`,
+    data: {
+      floorId,
+      blockId,
+      isFloor: true
+    }
+  });
+
+  return (
+    <g ref={setNodeRef}>
+      {isRoofFloor ? (
+        <g>
+          <polygon
+            points={`
+              ${x - 4},${y + height}
+              ${x + width / 2},${y - 40}
+              ${x + width + 4},${y + height}
+            `}
+            fill={isOver ? 'rgba(109, 40, 217, 0.06)' : 'url(#roofGrad)'}
+            stroke={isOver ? '#7c3aed' : '#cbd5e1'}
+            strokeWidth={isOver ? '2' : '1.25'}
+            className="transition-all duration-200"
+            strokeLinejoin="round"
+          />
+          <line
+            x1={x + width / 2}
+            y1={y - 40}
+            x2={x + width / 2}
+            y2={y + height}
+            stroke="#cbd5e1"
+            strokeWidth="0.75"
+            strokeDasharray="3,3"
+          />
+          {/* Dynamic Chimney block sitting exactly on the roof slope */}
+          {(() => {
+            const chimneyX = x + width - 40;
+            const distX = (width / 2) - 40;
+            const chimneyBaseY = (y - 40) + (distX / (width / 2)) * (height + 40);
+            return (
+              <g>
+                <rect
+                  x={chimneyX}
+                  y={chimneyBaseY - 22}
+                  width={14}
+                  height={22}
+                  fill="#cbd5e1"
+                  stroke="#64748b"
+                  strokeWidth="0.75"
+                />
+                <rect
+                  x={chimneyX - 2}
+                  y={chimneyBaseY - 25}
+                  width={18}
+                  height={3}
+                  fill="#475569"
+                />
+              </g>
+            );
+          })()}
+        </g>
+      ) : (
+        <g>
+          <rect
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            fill={isOver ? 'rgba(109, 40, 217, 0.06)' : level < 0 ? '#f8fafc' : '#ffffff'}
+            stroke={isOver ? '#7c3aed' : '#cbd5e1'}
+            strokeWidth={isOver ? '2' : '1'}
+            className="transition-all duration-200"
+          />
+          {/* Decorative Slab joint line at bottom to represent real structural floors */}
+          <line
+            x1={x}
+            y1={y + height}
+            x2={x + width}
+            y2={y + height}
+            stroke="#94a3b8"
+            strokeWidth="1.5"
+          />
+        </g>
+      )}
+
+      {/* Dynamic isOver Overlay inside this specific block column */}
+      {isOver && (
+        <foreignObject x={x} y={isRoofFloor ? y - 40 : y} width={width} height={isRoofFloor ? height + 40 : height} className="pointer-events-none">
+          <div className="w-full h-full bg-violet-600/10 backdrop-blur-[0.5px] border border-dashed border-violet-500 rounded flex items-center justify-center">
+            <span className="text-[9px] font-bold text-violet-700 bg-white/95 px-2 py-0.5 rounded-full shadow-lg border border-violet-100 flex items-center gap-1.5 animate-pulse">
+              Buraya Bırakın
+            </span>
+          </div>
+        </foreignObject>
+      )}
+    </g>
+  );
+};
+
 interface FloorRowProps {
   floor: Floor;
   maxLevel: number;
@@ -127,76 +248,103 @@ interface FloorRowProps {
   width: number;
   height: number;
   bottomKot: number;
-  onOpenQuickAdd: (floorId: string, x: number, y: number) => void;
+  onOpenQuickAdd: (floorId: string, x: number, y: number, blockId?: string) => void;
+  elCoords: Record<string, import('../../utils/calculations').ElementVisualCoords>;
 }
 
-const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot, onOpenQuickAdd }) => {
-  const { setNodeRef, isOver } = useDroppable({
-    id: floor.id,
-    data: {
-      floorId: floor.id,
-      isFloor: true
-    }
-  });
-
+const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot, onOpenQuickAdd, elCoords }) => {
   const { selectedElement, selectElement, reorderElements, removeFloor, moveFloor, addElementToFloor, deleteElement, project, updateFloorHeight } = useOfferDesignerStore();
 
   const floors = project?.floors || [];
   const floorIndex = floors.findIndex((f) => f.id === floor.id);
   const isTop = floorIndex === 0;
   const isBottom = floorIndex === floors.length - 1;
+  
+  const isRoofFloor = isTop && (floor.elements.some(el => el.type === 'penthouse') || floor.name.toLowerCase().includes('çatı') || (floor.isDuplex && floor.duplexType === 'upper'));
 
-  const elements = floor.elements;
-  const elWidths = normalizeElementWidths(elements, width, 80);
-  const buildingLeft = 95;
-  let currentX = buildingLeft;
   const floorTotal = getFloorTotalGrossArea(floor);
+  const buildingLeft = 95;
+  const LABEL_WIDTH = 145;
 
-  const handleMove = (index: number, direction: 'left' | 'right', e: React.MouseEvent) => {
+  const activeBlocks = project?.blocks && project.blocks.length > 1 ? project.blocks : [];
+  const numBlocks = activeBlocks.length;
+
+  const handleMove = (index: number, direction: 'left' | 'right', e: React.MouseEvent, blockElements: BuildingElement[]) => {
     e.stopPropagation();
+    const otherElements = floor.elements.filter(el => !blockElements.some(be => be.id === el.id));
     if (direction === 'left' && index > 0) {
-      const newElements = [...elements];
-      const temp = newElements[index];
-      newElements[index] = newElements[index - 1];
-      newElements[index - 1] = temp;
+      const newBlockElements = [...blockElements];
+      const temp = newBlockElements[index];
+      newBlockElements[index] = newBlockElements[index - 1];
+      newBlockElements[index - 1] = temp;
+      
+      let blockElIdx = 0;
+      const newElements = floor.elements.map(el => {
+        if (blockElements.some(be => be.id === el.id)) {
+          return newBlockElements[blockElIdx++];
+        }
+        return el;
+      });
       reorderElements(floor.id, newElements);
-    } else if (direction === 'right' && index < elements.length - 1) {
-      const newElements = [...elements];
-      const temp = newElements[index];
-      newElements[index] = newElements[index + 1];
-      newElements[index + 1] = temp;
+    } else if (direction === 'right' && index < blockElements.length - 1) {
+      const newBlockElements = [...blockElements];
+      const temp = newBlockElements[index];
+      newBlockElements[index] = newBlockElements[index + 1];
+      newBlockElements[index + 1] = temp;
+      
+      let blockElIdx = 0;
+      const newElements = floor.elements.map(el => {
+        if (blockElements.some(be => be.id === el.id)) {
+          return newBlockElements[blockElIdx++];
+        }
+        return el;
+      });
       reorderElements(floor.id, newElements);
     }
   };
 
-  const LABEL_WIDTH = 110;
+  const defaultBlockId = activeBlocks.length > 0 ? activeBlocks[0].id : undefined;
 
   return (
     <g>
-      {/* Floor Frame Background - Highly architectural slab design */}
-      <rect
-        ref={setNodeRef}
-        x={buildingLeft}
-        y={y}
-        width={width}
-        height={height}
-        fill={isOver ? 'rgba(109, 40, 217, 0.06)' : floor.isBasement ? '#f8fafc' : '#ffffff'}
-        stroke={isOver ? '#7c3aed' : '#cbd5e1'}
-        strokeWidth={isOver ? '2' : '1'}
-        className="transition-all duration-200"
-      />
+      {/* 1. Floor block areas (background & structures) */}
+      {floor.isBasement || floor.level < 0 || numBlocks <= 1 ? (
+        (() => {
+          const targetBlockId = activeBlocks.length > 0 ? activeBlocks[0].id : 'default';
+          const blockId = floor.isBasement || floor.level < 0 ? 'shared' : targetBlockId;
+          return (
+            <FloorBlockArea
+              floorId={floor.id}
+              blockId={blockId}
+              x={buildingLeft}
+              y={y}
+              width={width}
+              height={height}
+              isRoofFloor={isRoofFloor}
+              level={floor.level}
+            />
+          );
+        })()
+      ) : (
+        (() => {
+          const blockWidth = (width - (numBlocks - 1) * 80) / numBlocks;
+          return activeBlocks.map((block, blockIdx) => (
+            <FloorBlockArea
+              key={block.id}
+              floorId={floor.id}
+              blockId={block.id}
+              x={buildingLeft + blockIdx * (blockWidth + 80)}
+              y={y}
+              width={blockWidth}
+              height={height}
+              isRoofFloor={isRoofFloor}
+              level={floor.level}
+            />
+          ));
+        })()
+      )}
 
-      {/* Decorative Slab joint line at bottom to represent real structural floors */}
-      <line
-        x1={buildingLeft}
-        y1={y + height}
-        x2={buildingLeft + width}
-        y2={y + height}
-        stroke="#94a3b8"
-        strokeWidth="1.5"
-      />
-
-      {/* Level elevation marker symbol (Architectural CAD Style) */}
+      {/* 2. Elevation Markers (CAD style) */}
       <g transform={`translate(${buildingLeft - 18}, ${y + height})`} className="opacity-60 select-none">
         <polygon points="0,0 -4,-5 4,-5" fill="#475569" />
         <line x1="-8" y1="-5" x2="8" y2="-5" stroke="#475569" strokeWidth="0.75" />
@@ -205,7 +353,6 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
         </text>
       </g>
 
-      {/* Roof level elevation marker symbol (drawn only for the top floor) */}
       {isTop && (
         <g transform={`translate(${buildingLeft - 18}, ${y})`} className="opacity-60 select-none">
           <polygon points="0,0 -4,-5 4,-5" fill="#475569" />
@@ -216,23 +363,26 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
         </g>
       )}
 
-      {/* Right-side Floor Label — placed OUTSIDE the building frame to avoid overlap */}
+      {/* 3. Right-side Floor Label */}
       <foreignObject x={buildingLeft + width + 8} y={y} width={LABEL_WIDTH} height={height}>
-        <div className="flex flex-col items-start justify-center pl-1 h-full gap-0.5 select-none">
-          <span className="text-[9.5px] font-bold text-brand-navy-950 leading-none font-display uppercase tracking-wide">
-            {floor.name}
+        <div className="flex flex-col items-start justify-center pl-1 h-full select-none gap-0.5">
+          <div className="flex items-center justify-between w-full pr-1">
+            <span className="text-[9px] font-bold text-brand-navy-950 leading-none font-display uppercase tracking-wide truncate max-w-[125px]" title={floor.name}>
+              {floor.name}
+            </span>
+            <button
+              onClick={(e) => { e.stopPropagation(); e.preventDefault(); removeFloor(floor.id); }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="p-0.5 text-brand-navy-450 hover:text-red-650 hover:bg-red-50 rounded transition-colors shrink-0"
+              title="Katı Sil"
+            >
+              <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
+            </button>
+          </div>
+          <span className="text-[7.5px] font-bold text-brand-navy-500 uppercase leading-none mt-0.5">
+            Kot: {formatKot(bottomKot)}m • {floorTotal} m²
           </span>
-          <span className="text-[7.5px] font-bold text-brand-navy-450 uppercase">
-            {floor.isBasement ? 'BODRUM KAT' : 'NORMAL KAT'} • {formatKot(bottomKot)} Kotu
-          </span>
-          <span className="text-[8px] font-semibold text-brand-navy-500">
-            Yükseklik: {(floor.heightMeter ?? 3.0).toFixed(2)} m
-          </span>
-          <span className="text-[7.5px] font-bold text-brand-navy-500 bg-brand-sand-100 px-1 py-0.5 rounded mt-0.5">
-            Toplam: {floorTotal} m²
-          </span>
-          <div className="flex items-center gap-1 mt-1 relative">
-            {/* Quick Add Height input */}
+          <div className="flex items-center gap-1.5 mt-1 relative">
             <div className="flex items-center gap-0.5 shrink-0">
               <span className="text-[7px] font-bold text-brand-navy-450 uppercase">H:</span>
               <input
@@ -242,131 +392,175 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
                 max="6.0"
                 value={floor.heightMeter ?? 3.0}
                 onChange={(e) => updateFloorHeight(floor.id, Number(e.target.value) || 3.0)}
-                className="w-10 text-[8px] font-bold text-brand-navy-950 border border-brand-sand-300 rounded px-1 py-0.5 bg-white text-center focus:outline-none focus:ring-1 focus:ring-brand-navy-200"
+                className="w-10 text-[8px] font-bold text-brand-navy-950 border border-brand-sand-300 rounded px-1 py-0.5 bg-white text-center focus:outline-none"
+                title="Kat Yüksekliği"
               />
             </div>
-            <div className="w-[1px] h-3.5 bg-brand-sand-200/80 mx-0.5" />
             
-            {/* Quick Add menu */}
-            <div className="relative">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  onOpenQuickAdd(floor.id, buildingLeft + width + 8, y + 68);
-                }}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="p-0.5 text-brand-navy-450 hover:text-violet-600 hover:bg-violet-50 rounded transition-colors"
-                title="Bu kata hızlı eleman ekle"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
-              </button>
-            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onOpenQuickAdd(floor.id, buildingLeft + width + 8, y + 68, defaultBlockId);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="p-0.5 text-brand-navy-450 hover:text-violet-600 hover:bg-violet-50 rounded transition-colors shrink-0"
+              title="Hızlı Eleman Ekle"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
+            </button>
+            
             <button
               onClick={(e) => { e.stopPropagation(); e.preventDefault(); moveFloor(floor.id, 'up'); }}
               onPointerDown={(e) => e.stopPropagation()}
               disabled={isTop}
-              className="p-0.5 text-brand-navy-450 hover:text-brand-navy-950 hover:bg-brand-sand-100 rounded disabled:opacity-20 disabled:hover:bg-transparent transition-colors"
+              className="p-0.5 text-brand-navy-450 hover:text-brand-navy-950 hover:bg-brand-sand-100 rounded disabled:opacity-20 transition-colors shrink-0"
               title="Katı Yukarı Taşı"
             >
               <ChevronUp className="w-3.5 h-3.5 stroke-[1.75]" />
             </button>
+            
             <button
               onClick={(e) => { e.stopPropagation(); e.preventDefault(); moveFloor(floor.id, 'down'); }}
               onPointerDown={(e) => e.stopPropagation()}
               disabled={isBottom}
-              className="p-0.5 text-brand-navy-450 hover:text-brand-navy-950 hover:bg-brand-sand-100 rounded disabled:opacity-20 disabled:hover:bg-transparent transition-colors"
+              className="p-0.5 text-brand-navy-450 hover:text-brand-navy-950 hover:bg-brand-sand-100 rounded disabled:opacity-20 transition-colors shrink-0"
               title="Katı Aşağı Taşı"
             >
               <ChevronDown className="w-3.5 h-3.5 stroke-[1.75]" />
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); e.preventDefault(); removeFloor(floor.id); }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="p-0.5 text-brand-navy-300 hover:text-red-600 rounded hover:bg-red-50/50 transition-colors w-fit"
-              title="Katı Kaldır"
-            >
-              <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
             </button>
           </div>
         </div>
       </foreignObject>
 
-      {/* Render Elements Inside Floor */}
-      {elements.length === 0 ? (
-        <foreignObject x={buildingLeft} y={y} width={width} height={height}>
-          <div className={`w-full h-full flex flex-col items-center justify-center gap-2 rounded transition-all duration-200 ${
-            isOver ? 'bg-violet-50/70 border-2 border-dashed border-violet-400' : 'border-2 border-dashed border-brand-sand-200'
-          }`}>
-            <span className="text-[10px] text-brand-navy-400/80 font-semibold italic select-none">
-              {isOver ? '✓ Bu kata bırakın' : 'Bu kata eleman sürükleyin veya ekleyin'}
-            </span>
-            {!isOver && (
-              <div className="relative">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    onOpenQuickAdd(floor.id, buildingLeft + width / 2 - 60, y + height / 2 + 15);
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-brand-navy-950 hover:bg-brand-navy-900 text-white text-[9px] font-bold transition-all hover:scale-105 active:scale-95 shadow-sm"
-                >
-                  <Plus className="w-3 h-3" /> Eleman Ekle
-                </button>
-              </div>
-            )}
-          </div>
-        </foreignObject>
+      {/* 4. Render Elements or Empty Placeholders inside Floor */}
+      {floor.isBasement || floor.level < 0 || numBlocks <= 1 ? (
+        (() => {
+          const targetBlockId = activeBlocks.length > 0 ? activeBlocks[0].id : 'default';
+          const blockId = floor.isBasement || floor.level < 0 ? 'shared' : targetBlockId;
+          
+          if (floor.elements.length === 0) {
+            return (
+              <foreignObject x={buildingLeft} y={y} width={width} height={height}>
+                <div className="w-full h-full flex flex-col items-center justify-center gap-1 border border-dashed border-brand-sand-200 rounded">
+                  <span className="text-[8.5px] text-brand-navy-400 font-semibold italic select-none">
+                    Bu kata eleman sürükleyin veya ekleyin
+                  </span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      onOpenQuickAdd(floor.id, buildingLeft + width / 2 - 65, y + height / 2 - 10, blockId);
+                    }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-brand-navy-950 hover:bg-brand-navy-900 text-white text-[8px] font-bold transition-all"
+                  >
+                    <Plus className="w-2.5 h-2.5" /> Eleman Ekle
+                  </button>
+                </div>
+              </foreignObject>
+            );
+          }
+
+          return floor.elements.map((el, idx) => {
+            const coords = elCoords[el.id];
+            if (!coords) return null;
+            const owner = project?.owners.find((o) => o.id === el.ownerId) || project?.owners[0];
+            const isSelected = selectedElement?.id === el.id;
+
+            return (
+              <DraggableElementWrapper
+                key={el.id}
+                el={el}
+                floorId={floor.id}
+                elWidth={coords.width}
+                y={coords.y}
+                elX={coords.x}
+                height={coords.height}
+                owner={owner}
+                isSelected={isSelected}
+                idx={idx}
+                elementsLength={floor.elements.length}
+                floorTotal={floorTotal}
+                handleMove={(i, dir, ev) => handleMove(i, dir, ev, floor.elements)}
+                selectElement={selectElement}
+                deleteElement={deleteElement}
+              />
+            );
+          });
+        })()
       ) : (
-        elements.map((el, idx) => {
-          const elWidth = elWidths[idx];
-          const elX = currentX;
-          currentX += elWidth;
+        (() => {
+          const blockWidth = (width - (numBlocks - 1) * 80) / numBlocks;
+          return activeBlocks.map((block, blockIdx) => {
+            const blockElements = floor.elements.filter(el => {
+              if (el.blockId === block.id) return true;
+              if (!el.blockId || !activeBlocks.some(b => b.id === el.blockId)) {
+                return blockIdx === 0;
+              }
+              return false;
+            });
+            const blockLeft = buildingLeft + blockIdx * (blockWidth + 80);
 
-          const owner = project?.owners.find((o) => o.id === el.ownerId) || project?.owners[0];
-          const isSelected = selectedElement?.id === el.id;
+            if (blockElements.length === 0) {
+              return (
+                <foreignObject key={`empty-${block.id}`} x={blockLeft} y={y} width={blockWidth} height={height}>
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-1 border border-dashed border-brand-sand-200 rounded p-1">
+                    <span className="text-[8px] text-brand-navy-400 font-semibold italic select-none text-center">
+                      Boş ({block.name})
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        onOpenQuickAdd(floor.id, blockLeft + blockWidth / 2 - 65, y + height / 2 - 10, block.id);
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-brand-navy-950 hover:bg-brand-navy-900 text-white text-[7.5px] font-bold transition-all"
+                    >
+                      <Plus className="w-2 h-2" /> Ekle
+                    </button>
+                  </div>
+                </foreignObject>
+              );
+            }
 
-          return (
-            <DraggableElementWrapper
-              key={el.id}
-              el={el}
-              floorId={floor.id}
-              elWidth={elWidth}
-              y={y}
-              elX={elX}
-              height={height}
-              owner={owner}
-              isSelected={isSelected}
-              idx={idx}
-              elementsLength={elements.length}
-              floorTotal={floorTotal}
-              handleMove={handleMove}
-              selectElement={selectElement}
-              deleteElement={deleteElement}
-            />
-          );
-        })
-      )}
+            return blockElements.map((el, idx) => {
+              const coords = elCoords[el.id];
+              if (!coords) return null;
+              const owner = project?.owners.find((o) => o.id === el.ownerId) || project?.owners[0];
+              const isSelected = selectedElement?.id === el.id;
 
-      {/* Dynamic isOver Overlay (Requirement 3) */}
-      {isOver && elements.length > 0 && (
-        <foreignObject x={buildingLeft} y={y} width={width} height={height} className="pointer-events-none">
-          <div className="w-full h-full bg-violet-600/10 backdrop-blur-[0.5px] border-2 border-dashed border-violet-500 rounded flex items-center justify-center">
-            <span className="text-[10px] font-bold text-violet-700 bg-white/95 px-3 py-1 rounded-full shadow-lg border border-violet-100 flex items-center gap-1.5 animate-pulse">
-              <span className="w-1.5 h-1.5 bg-violet-600 rounded-full animate-ping" />
-              Buraya Bırakın
-            </span>
-          </div>
-        </foreignObject>
+              return (
+                <DraggableElementWrapper
+                  key={el.id}
+                  el={el}
+                  floorId={floor.id}
+                  elWidth={coords.width}
+                  y={coords.y}
+                  elX={coords.x}
+                  height={coords.height}
+                  owner={owner}
+                  isSelected={isSelected}
+                  idx={idx}
+                  elementsLength={blockElements.length}
+                  floorTotal={floorTotal}
+                  handleMove={(i, dir, ev) => handleMove(i, dir, ev, blockElements)}
+                  selectElement={selectElement}
+                  deleteElement={deleteElement}
+                />
+              );
+            });
+          });
+        })()
       )}
     </g>
   );
 };
 
 export const BuildingCanvas: React.FC = () => {
-  const { project, addFloor, addElementToFloor, updateGroundLine } = useOfferDesignerStore();
-  const [activeQuickAdd, setActiveQuickAdd] = useState<{ floorId: string; x: number; y: number } | null>(null);
+  const { project, addFloor, addDuplexFloor, addElementToFloor, updateGroundLine, addBlock, removeBlock, updateBlockName } = useOfferDesignerStore();
+  const [activeQuickAdd, setActiveQuickAdd] = useState<{ floorId: string; x: number; y: number; blockId?: string } | null>(null);
   
   // Zemin Kotu Customization States
   const [isEditingGroundLine, setIsEditingGroundLine] = useState(false);
@@ -376,6 +570,9 @@ export const BuildingCanvas: React.FC = () => {
   if (!project) return null;
 
   const floors = project.floors;
+  const topmostFloor = floors[0];
+  const hasRoofElements = topmostFloor && (topmostFloor.elements.some(el => el.type === 'penthouse') || topmostFloor.name.toLowerCase().includes('çatı') || (topmostFloor.isDuplex && topmostFloor.duplexType === 'upper'));
+
   const buildingWidth = 620;
   const buildingLeft = 95;
   const floorHeight = 86; // Kept for empty placeholder layout sizing
@@ -420,7 +617,7 @@ export const BuildingCanvas: React.FC = () => {
   const canvasHeight = floors.length === 0
     ? roofHeight + 86 + 110
     : groundY + totalBasementHeight + 110;
-  const canvasWidth = 840;
+  const canvasWidth = 880;
   
   const roofY = roofHeight;
 
@@ -534,11 +731,60 @@ export const BuildingCanvas: React.FC = () => {
               Normal Kat Ekle
             </button>
             <button
+              onClick={() => addDuplexFloor('normal')}
+              className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
+              title="Çatı katı ve altındaki normal katı dubleks olarak ekler."
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2]" />
+              Dubleks Kat Ekle
+            </button>
+            <button
+              onClick={() => addDuplexFloor('reverse')}
+              className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
+              title="Zemin katı ve altındaki bodrum katı ters dubleks olarak ekler/ilişkilendirir."
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2]" />
+              Ters Dubleks Kat Ekle
+            </button>
+            <button
               onClick={() => addFloor(true)}
               className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2]" />
               Bodrum Ekle
+            </button>
+          </div>
+
+          {/* Blok Yönetimi Section */}
+          <div className="flex bg-brand-sand-50/50 p-1 border border-brand-sand-200/80 rounded-xl gap-1.5 shrink-0 shadow-sm items-center">
+            {project.blocks && project.blocks.map((block) => (
+              <div key={block.id} className="flex items-center gap-1 bg-white border border-brand-sand-200/60 rounded-lg px-2 py-0.5 shadow-sm">
+                <input
+                  type="text"
+                  value={block.name}
+                  onChange={(e) => updateBlockName(block.id, e.target.value)}
+                  className="w-14 bg-transparent text-[10px] font-bold text-brand-navy-900 focus:outline-none focus:border-brand-navy-400 border-b border-transparent text-center"
+                  placeholder="Blok Adı"
+                />
+                <button
+                  onClick={() => removeBlock(block.id)}
+                  className="p-0.5 text-brand-navy-450 hover:text-red-650 rounded transition-colors shrink-0"
+                  title="Bloku Sil"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+            <button
+              onClick={() => {
+                const nextLetter = String.fromCharCode(65 + (project.blocks?.length || 0));
+                addBlock(`${nextLetter} Blok`);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-brand-sand-100 text-brand-navy-800 hover:text-brand-navy-950 rounded-lg text-[11px] font-semibold transition-all duration-200 border border-brand-sand-200/40 shadow-sm"
+              title="Yeni Blok Ekle"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2] text-brand-navy-500" />
+              Blok Ekle
             </button>
           </div>
           
@@ -621,61 +867,65 @@ export const BuildingCanvas: React.FC = () => {
             </g>
 
             {/* 1. ROOF (ÇATI) - Elevated architectural shape */}
-            <g>
-              <polygon
-                points={`
-                  ${buildingLeft - 4},${roofY}
-                  ${buildingLeft + buildingWidth / 2},${roofY - 45}
-                  ${buildingLeft + buildingWidth + 4},${roofY}
-                `}
-                fill="url(#roofGrad)"
-                stroke="#64748b"
-                strokeWidth="1.25"
-                strokeLinejoin="round"
-              />
-              
-              {/* Fine architectural ridge decoration lines */}
-              <line
-                x1={buildingLeft + buildingWidth / 2}
-                y1={roofY - 45}
-                x2={buildingLeft + buildingWidth / 2}
-                y2={roofY}
-                stroke="#94a3b8"
-                strokeWidth="0.75"
-                strokeDasharray="3,3"
-              />
+            {!hasRoofElements && (
+              <g>
+                <polygon
+                  points={`
+                    ${buildingLeft - 4},${roofY}
+                    ${buildingLeft + buildingWidth / 2},${roofY - 45}
+                    ${buildingLeft + buildingWidth + 4},${roofY}
+                  `}
+                  fill="url(#roofGrad)"
+                  stroke="#64748b"
+                  strokeWidth="1.25"
+                  strokeLinejoin="round"
+                />
+                
+                {/* Fine architectural ridge decoration lines */}
+                <line
+                  x1={buildingLeft + buildingWidth / 2}
+                  y1={roofY - 45}
+                  x2={buildingLeft + buildingWidth / 2}
+                  y2={roofY}
+                  stroke="#94a3b8"
+                  strokeWidth="0.75"
+                  strokeDasharray="3,3"
+                />
 
-              {/* Left and Right Roof Parapets */}
-              <rect x={buildingLeft - 4} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
-              <rect x={buildingLeft + buildingWidth - 1} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
-              
-              {/* Modern Chimney block */}
-              <rect
-                x={buildingLeft + buildingWidth - 85}
-                y={roofY - 32}
-                width={14}
-                height={22}
-                fill="#cbd5e1"
-                stroke="#64748b"
-                strokeWidth="0.75"
-              />
-              <rect
-                x={buildingLeft + buildingWidth - 87}
-                y={roofY - 35}
-                width={18}
-                height={3}
-                fill="#475569"
-              />
+                {/* Left and Right Roof Parapets */}
+                <rect x={buildingLeft - 4} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
+                <rect x={buildingLeft + buildingWidth - 1} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
+                
+                {/* Modern Chimney block sitting exactly on the roof slope */}
+                {(() => {
+                  const chimneyX = buildingLeft + buildingWidth - 85;
+                  const distFromCenter = buildingWidth / 2 - 85;
+                  const chimneyBaseY = (roofY - 45) + (distFromCenter / (buildingWidth / 2 + 4)) * 45;
+                  return (
+                    <g>
+                      <rect
+                        x={chimneyX}
+                        y={chimneyBaseY - 22}
+                        width={14}
+                        height={22}
+                        fill="#cbd5e1"
+                        stroke="#64748b"
+                        strokeWidth="0.75"
+                      />
+                      <rect
+                        x={chimneyX - 2}
+                        y={chimneyBaseY - 25}
+                        width={18}
+                        height={3}
+                        fill="#475569"
+                      />
+                    </g>
+                  );
+                })()}
 
-              <text
-                x={buildingLeft + buildingWidth / 2}
-                y={roofY - 14}
-                textAnchor="middle"
-                className="fill-brand-navy-400 text-[8.5px] font-bold uppercase tracking-widest font-display select-none"
-              >
-                ÇATI KATI ORTAK ALANI
-              </text>
-            </g>
+
+              </g>
+            )}
             
             {/* 2. BUILDING FLOORS */}
             {floors.length === 0 ? (
@@ -709,26 +959,90 @@ export const BuildingCanvas: React.FC = () => {
                 </foreignObject>
               </g>
             ) : (
-              floors.map((floor, index) => {
-                const y = groundY - topKots[floor.id] * SCALE;
-                const height = (floor.heightMeter ?? 3.0) * SCALE;
-                const bottomKot = bottomKots[floor.id];
-                return (
-                  <FloorRow
-                    key={floor.id}
-                    floor={floor}
-                    maxLevel={0}
-                    y={y}
-                    width={buildingWidth}
-                    height={height - 5}
-                    bottomKot={bottomKot}
-                    onOpenQuickAdd={(floorId, x, y) => {
-                      setActiveQuickAdd(prev => (prev?.floorId === floorId ? null : { floorId, x, y }));
-                    }}
-                  />
-                );
-              })
+              (() => {
+                const elCoords = computeElementCoords(project, buildingLeft, buildingWidth, groundY, SCALE, 80);
+                return floors.map((floor, index) => {
+                  const y = groundY - topKots[floor.id] * SCALE;
+                  const height = (floor.heightMeter ?? 3.0) * SCALE;
+                  const bottomKot = bottomKots[floor.id];
+                  return (
+                    <FloorRow
+                      key={floor.id}
+                      floor={floor}
+                      maxLevel={0}
+                      y={y}
+                      width={buildingWidth}
+                      height={height - 5}
+                      bottomKot={bottomKot}
+                      onOpenQuickAdd={(floorId, x, y, blockId) => {
+                        setActiveQuickAdd(prev => (prev?.floorId === floorId ? null : { floorId, x, y, blockId }));
+                      }}
+                      elCoords={elCoords}
+                    />
+                  );
+                });
+              })()
             )}
+
+            {/* Duplex stair connections */}
+            {(() => {
+              const elCoords = computeElementCoords(project, buildingLeft, buildingWidth, groundY, SCALE, 80);
+              return floors.flatMap(floor => 
+                floor.elements.map(el => {
+                  if (!el.linkedElementId) return null;
+                  if (el.id > el.linkedElementId) return null; 
+
+                  const partnerEl = floors.flatMap(f => f.elements).find(e => e.id === el.linkedElementId);
+                  if (!partnerEl) return null;
+
+                  const coordsA = elCoords[el.id];
+                  const coordsB = elCoords[partnerEl.id];
+                  if (!coordsA || !coordsB) return null;
+
+                  const upperCoords = coordsA.y < coordsB.y ? coordsA : coordsB;
+                  const lowerCoords = coordsA.y < coordsB.y ? coordsB : coordsA;
+
+                  const stairWidth = 14;
+                  const rectX = lowerCoords.width > 70
+                    ? lowerCoords.x + lowerCoords.width - 20 - stairWidth
+                    : (lowerCoords.x + lowerCoords.width / 2 - stairWidth / 2);
+                  const rectY = upperCoords.y + upperCoords.height - 12;
+                  const rectW = stairWidth;
+                  const rectH = (lowerCoords.y + 12) - rectY;
+
+                  const steps = [];
+                  const stepGap = 4;
+                  for (let sy = rectY + stepGap; sy < rectY + rectH - 2; sy += stepGap) {
+                    steps.push(
+                      <line
+                        key={sy}
+                        x1={rectX}
+                        y1={sy}
+                        x2={rectX + rectW}
+                        y2={sy}
+                        stroke="#475569"
+                        strokeWidth="0.75"
+                      />
+                    );
+                  }
+
+                  return (
+                    <g key={`stair-${el.id}`} className="pointer-events-none">
+                      <rect
+                        x={rectX}
+                        y={rectY}
+                        width={rectW}
+                        height={rectH}
+                        fill="#ffffff"
+                        stroke="#475569"
+                        strokeWidth="1"
+                      />
+                      {steps}
+                    </g>
+                  );
+                })
+              );
+            })()}
 
             {/* 3. ZEMIN KOTU REFERANS ÇİZGİSİ */}
             <g>
@@ -902,7 +1216,7 @@ export const BuildingCanvas: React.FC = () => {
                     <button
                       key={type}
                       onClick={() => {
-                        addElementToFloor(activeQuickAdd.floorId, type);
+                        addElementToFloor(activeQuickAdd.floorId, type, activeQuickAdd.blockId);
                         setActiveQuickAdd(null);
                       }}
                       className="w-full flex items-center gap-2 px-3 py-1.5 text-[10px] font-semibold text-brand-navy-800 hover:bg-brand-sand-50 transition-colors text-left"

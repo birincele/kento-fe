@@ -12,6 +12,44 @@ const getDefaultFloorHeight = (name: string, level: number, isBasement: boolean)
   return 3.00; // Normal Kat
 };
 
+const normalizeFloorNamesAndHeights = (floors: Floor[]): Floor[] => {
+  const sorted = [...floors].sort((a, b) => b.level - a.level);
+  
+  return sorted.map((floor, idx) => {
+    const isTop = idx === 0;
+    const isRoofFloor = isTop && (
+      floor.elements.some(el => el.type === 'penthouse') || 
+      floor.name.toLowerCase().includes('çatı') || 
+      (floor.isDuplex && floor.duplexType === 'upper')
+    );
+
+    let name = floor.name;
+    let heightMeter = floor.heightMeter;
+
+    if (floor.isBasement) {
+      name = `${Math.abs(floor.level)}. Bodrum Kat`;
+      if (!heightMeter || heightMeter === 2.60) heightMeter = 3.20;
+    } else if (floor.level === 0) {
+      name = 'Zemin Kat';
+      if (!heightMeter || heightMeter === 2.60) heightMeter = 3.10;
+    } else {
+      if (isRoofFloor) {
+        name = 'Çatı Katı';
+        if (!heightMeter || heightMeter === 3.00) heightMeter = 2.60;
+      } else {
+        name = `${floor.level}. Normal Kat`;
+        if (!heightMeter || heightMeter === 2.60) heightMeter = 3.00;
+      }
+    }
+
+    return {
+      ...floor,
+      name,
+      heightMeter,
+    };
+  });
+};
+
 interface OfferDesignerState {
   project: Project | null;
   loading: boolean;
@@ -34,18 +72,24 @@ interface OfferDesignerState {
   saveSelectedElement: () => void;
   deleteSelectedElement: () => void;
   deleteElement: (floorId: string, elementId: string) => void;
-  addElementToFloor: (floorId: string, type: ElementType) => void;
-  addElementToFloorAtIndex: (floorId: string, type: ElementType, index: number) => void;
+  addElementToFloor: (floorId: string, type: ElementType, blockId?: string) => void;
+  addElementToFloorAtIndex: (floorId: string, type: ElementType, index: number, blockId?: string) => void;
   reorderElements: (floorId: string, elements: BuildingElement[]) => void;
   copyElement: (elementId: string, floorId: string) => void;
   moveElementToFloor: (elementId: string, fromFloorId: string, toFloorId: string) => void;
-  moveElementToFloorAtIndex: (elementId: string, fromFloorId: string, toFloorId: string, index: number) => void;
+  moveElementToFloorAtIndex: (elementId: string, fromFloorId: string, toFloorId: string, index: number, targetBlockId?: string) => void;
   
   // Floor Actions
   addFloor: (isBasement: boolean) => void;
+  addDuplexFloor: (type: 'normal' | 'reverse') => void;
   removeFloor: (floorId: string) => void;
   moveFloor: (floorId: string, direction: 'up' | 'down') => void;
   updateFloorHeight: (floorId: string, height: number) => void;
+  
+  // Block Actions
+  addBlock: (name: string) => void;
+  removeBlock: (blockId: string) => void;
+  updateBlockName: (blockId: string, name: string) => void;
   
   // Owner Actions
   addOwner: (owner: Omit<Owner, 'id'>) => void;
@@ -87,7 +131,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
       const isFreeform = get().designMode === 'freeform';
       const initializedProject = {
         ...project,
-        floors: hasSavedState ? project.floors : (isFreeform ? [] : project.floors)
+        floors: normalizeFloorNamesAndHeights(hasSavedState ? project.floors : (isFreeform ? [] : project.floors))
       };
 
       set({ project: initializedProject, loading: false });
@@ -194,12 +238,21 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     set((state) => {
       if (!state.project) return {};
       
-      const updatedFloors = state.project.floors.map((floor) => {
-        if (floor.id !== selectedFloorId) return floor;
+      const partnerId = selectedElement.linkedElementId;
 
+      const updatedFloors = state.project.floors.map((floor) => {
         const updatedElements = floor.elements.map((el) => {
-          if (el.id !== selectedElement.id) return el;
-          return selectedElement;
+          if (el.id === selectedElement.id) {
+            return selectedElement;
+          }
+          if (partnerId && el.id === partnerId) {
+            return {
+              ...el,
+              ownerId: selectedElement.ownerId,
+              includeInShareCalculation: selectedElement.includeInShareCalculation,
+            };
+          }
+          return el;
         });
 
         return { ...floor, elements: updatedElements };
@@ -223,18 +276,18 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     set((state) => {
       if (!state.project) return {};
 
+      const partnerId = selectedElement.linkedElementId;
+
       const updatedFloors = state.project.floors.map((floor) => {
-        if (floor.id !== selectedFloorId) return floor;
-
-        const updatedElements = floor.elements.filter((el) => el.id !== selectedElement.id);
+        let filtered = floor.elements.filter((el) => el.id !== selectedElement.id);
+        if (partnerId) {
+          filtered = filtered.filter((el) => el.id !== partnerId);
+        }
         
-        // Re-calculate ordering
-        const reordered = updatedElements.map((el, index) => ({
-          ...el,
-          order: index + 1,
-        }));
-
-        return { ...floor, elements: reordered };
+        return { 
+          ...floor, 
+          elements: filtered.map((el, index) => ({ ...el, order: index + 1 })) 
+        };
       });
 
       return {
@@ -255,21 +308,22 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     set((state) => {
       if (!state.project) return {};
 
-      const updatedFloors = state.project.floors.map((floor) => {
-        if (floor.id !== floorId) return floor;
+      const floor = state.project.floors.find(f => f.id === floorId);
+      const element = floor?.elements.find(e => e.id === elementId);
+      const partnerId = element?.linkedElementId;
 
-        const updatedElements = floor.elements.filter((el) => el.id !== elementId);
-        
-        // Re-calculate ordering
-        const reordered = updatedElements.map((el, index) => ({
-          ...el,
-          order: index + 1,
-        }));
-
-        return { ...floor, elements: reordered };
+      const updatedFloors = state.project.floors.map((f) => {
+        let filtered = f.elements.filter((el) => el.id !== elementId);
+        if (partnerId) {
+          filtered = filtered.filter((el) => el.id !== partnerId);
+        }
+        return {
+          ...f,
+          elements: filtered.map((el, idx) => ({ ...el, order: idx + 1 }))
+        };
       });
 
-      const isDeletedSelected = state.selectedElement?.id === elementId;
+      const isDeletedSelected = state.selectedElement?.id === elementId || (partnerId && state.selectedElement?.id === partnerId);
 
       return {
         project: {
@@ -282,7 +336,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     });
   },
 
-  addElementToFloor: (floorId, type) => {
+  addElementToFloor: (floorId, type, blockId) => {
     const { project } = get();
     if (!project) return;
 
@@ -294,10 +348,57 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     set((state) => {
       if (!state.project) return {};
 
+      const sourceFloor = state.project.floors.find(f => f.id === floorId);
+      const isBasement = sourceFloor?.isBasement ?? false;
+      const finalBlockId = isBasement ? 'shared' : blockId;
+      const isDuplexPair = sourceFloor?.isDuplex && sourceFloor.duplexPartnerFloorId && type === 'duplex';
+
+      if (isDuplexPair) {
+        const partnerFloorId = sourceFloor.duplexPartnerFloorId!;
+        const partnerFloor = state.project.floors.find(f => f.id === partnerFloorId);
+        
+        if (partnerFloor) {
+          const elId1 = `el_${generateId()}`;
+          const elId2 = `el_${generateId()}`;
+
+          const existingCount1 = sourceFloor.elements.filter((el) => el.type === type).length;
+          const newEl1 = createBuildingElement(type, floorId, {
+            id: elId1,
+            name: `Dubleks ${existingCount1 + 1}`,
+            ownerId,
+            linkedElementId: elId2,
+            order: sourceFloor.elements.length + 1,
+            blockId: finalBlockId,
+          });
+
+          const newEl2 = createBuildingElement(type, partnerFloorId, {
+            id: elId2,
+            name: `Dubleks ${existingCount1 + 1} (Eş)`,
+            ownerId,
+            linkedElementId: elId1,
+            order: partnerFloor.elements.length + 1,
+            blockId: finalBlockId,
+          });
+
+          const updatedFloors = state.project.floors.map((floor) => {
+            if (floor.id === floorId) {
+              return { ...floor, elements: [...floor.elements, newEl1] };
+            }
+            if (floor.id === partnerFloorId) {
+              return { ...floor, elements: [...floor.elements, newEl2] };
+            }
+            return floor;
+          });
+
+          return { project: { ...state.project, floors: updatedFloors } };
+        }
+      }
+
       const updatedFloors = state.project.floors.map((floor) => {
         if (floor.id !== floorId) return floor;
         const existingCount = floor.elements.filter((el) => el.type === type).length;
         const newElement = createDefaultElement(type, ownerId, existingCount, floor.elements.length + 1);
+        newElement.blockId = finalBlockId;
         return { ...floor, elements: [...floor.elements, newElement] };
       });
 
@@ -305,7 +406,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     });
   },
 
-  addElementToFloorAtIndex: (floorId, type, index) => {
+  addElementToFloorAtIndex: (floorId, type, index, blockId) => {
     const { project } = get();
     if (!project) return;
 
@@ -316,6 +417,62 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
 
     set((state) => {
       if (!state.project) return {};
+
+      const sourceFloor = state.project.floors.find(f => f.id === floorId);
+      const isBasement = sourceFloor?.isBasement ?? false;
+      const finalBlockId = isBasement ? 'shared' : blockId;
+      const isDuplexPair = sourceFloor?.isDuplex && sourceFloor.duplexPartnerFloorId && type === 'duplex';
+
+      if (isDuplexPair) {
+        const partnerFloorId = sourceFloor.duplexPartnerFloorId!;
+        const partnerFloor = state.project.floors.find(f => f.id === partnerFloorId);
+        
+        if (partnerFloor) {
+          const elId1 = `el_${generateId()}`;
+          const elId2 = `el_${generateId()}`;
+
+          const existingCount1 = sourceFloor.elements.filter((el) => el.type === type).length;
+          const newEl1 = createBuildingElement(type, floorId, {
+            id: elId1,
+            name: `Dubleks ${existingCount1 + 1}`,
+            ownerId,
+            linkedElementId: elId2,
+            order: index + 1,
+            blockId: finalBlockId,
+          });
+
+          const newEl2 = createBuildingElement(type, partnerFloorId, {
+            id: elId2,
+            name: `Dubleks ${existingCount1 + 1} (Eş)`,
+            ownerId,
+            linkedElementId: elId1,
+            order: index + 1,
+            blockId: finalBlockId,
+          });
+
+          const updatedFloors = state.project.floors.map((floor) => {
+            if (floor.id === floorId) {
+              const newElements = [...floor.elements];
+              newElements.splice(index, 0, newEl1);
+              return {
+                ...floor,
+                elements: newElements.map((el, idx) => ({ ...el, order: idx + 1 }))
+              };
+            }
+            if (floor.id === partnerFloorId) {
+              const newElements = [...floor.elements];
+              newElements.splice(index, 0, newEl2);
+              return {
+                ...floor,
+                elements: newElements.map((el, idx) => ({ ...el, order: idx + 1 }))
+              };
+            }
+            return floor;
+          });
+
+          return { project: { ...state.project, floors: updatedFloors } };
+        }
+      }
 
       const updatedFloors = state.project.floors.map((floor) => {
         if (floor.id !== floorId) return floor;
@@ -326,13 +483,10 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         const newElements = [...floor.elements];
         newElements.splice(index, 0, newElement);
 
-        // Re-calculate ordering
-        const reordered = newElements.map((el, idx) => ({
-          ...el,
-          order: idx + 1,
-        }));
-
-        return { ...floor, elements: reordered };
+        return {
+          ...floor,
+          elements: newElements.map((el, idx) => ({ ...el, order: idx + 1 }))
+        };
       });
 
       return { project: { ...state.project, floors: updatedFloors } };
@@ -421,7 +575,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     });
   },
 
-  moveElementToFloorAtIndex: (elementId, fromFloorId, toFloorId, index) => {
+  moveElementToFloorAtIndex: (elementId, fromFloorId, toFloorId, index, targetBlockId) => {
     const { project } = get();
     if (!project) return;
 
@@ -447,7 +601,17 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         if (floor.id === toFloorId) {
           const newElements = [...floor.elements];
           const insertIdx = index > newElements.length ? newElements.length : index;
-          newElements.splice(insertIdx, 0, movedElement!);
+          
+          const finalBlockId = floor.isBasement 
+            ? 'shared' 
+            : (targetBlockId || movedElement!.blockId || (state.project?.blocks && state.project.blocks.length > 0 ? state.project.blocks[0].id : undefined));
+
+          const elementWithUpdatedBlock = {
+            ...movedElement!,
+            blockId: finalBlockId
+          };
+
+          newElements.splice(insertIdx, 0, elementWithUpdatedBlock);
           
           return {
             ...floor,
@@ -521,7 +685,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
       };
 
       // Sort floors dynamically: highest level first
-      const allFloors = [...activeFloors, newFloor].sort((a, b) => b.level - a.level);
+      const allFloors = normalizeFloorNamesAndHeights([...activeFloors, newFloor]);
 
       return {
         project: {
@@ -532,13 +696,124 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
     });
   },
 
+  addDuplexFloor: (type) => {
+    const { project } = get();
+    if (!project) return;
+
+    set((state) => {
+      if (!state.project) return {};
+
+      const floors = [...state.project.floors];
+      
+      if (type === 'normal') {
+        const aboveGroundFloors = floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => b.level - a.level);
+        const maxLevel = aboveGroundFloors.length > 0 ? aboveGroundFloors[0].level : -1;
+
+        const lowerLevel = maxLevel + 1;
+        const upperLevel = maxLevel + 2;
+
+        const lowerId = `floor_${generateId()}`;
+        const upperId = `floor_${generateId()}`;
+
+        const lowerFloor: Floor = {
+          id: lowerId,
+          name: lowerLevel === 0 ? 'Zemin Kat' : `${lowerLevel}. Normal Kat`,
+          level: lowerLevel,
+          isBasement: false,
+          elements: [],
+          heightMeter: lowerLevel === 0 ? 3.10 : 3.00,
+          isDuplex: true,
+          duplexType: 'lower',
+          duplexPartnerFloorId: upperId,
+        };
+
+        const upperFloor: Floor = {
+          id: upperId,
+          name: 'Çatı Katı',
+          level: upperLevel,
+          isBasement: false,
+          elements: [],
+          heightMeter: 2.60,
+          isDuplex: true,
+          duplexType: 'upper',
+          duplexPartnerFloorId: lowerId,
+        };
+
+        const updatedFloors = normalizeFloorNamesAndHeights([...floors, lowerFloor, upperFloor]);
+
+        return {
+          project: {
+            ...state.project,
+            floors: updatedFloors,
+          }
+        };
+      } else {
+        let zemin = floors.find(f => f.level === 0);
+        if (!zemin) {
+          zemin = {
+            id: `floor_${generateId()}`,
+            name: 'Zemin Kat',
+            level: 0,
+            isBasement: false,
+            elements: [],
+            heightMeter: 3.10,
+          };
+          floors.push(zemin);
+        }
+
+        let bodrum = floors.find(f => f.level === -1);
+        const bodrumId = bodrum?.id || `floor_${generateId()}`;
+        if (!bodrum) {
+          bodrum = {
+            id: bodrumId,
+            name: '1. Bodrum Kat',
+            level: -1,
+            isBasement: true,
+            elements: [],
+            heightMeter: 3.20,
+          };
+          floors.push(bodrum);
+        }
+
+        const updatedFloors = floors.map(f => {
+          if (f.id === zemin!.id) {
+            return {
+              ...f,
+              isDuplex: true,
+              duplexType: 'upper' as const,
+              duplexPartnerFloorId: bodrumId,
+            };
+          }
+          if (f.id === bodrumId) {
+            return {
+              ...f,
+              isDuplex: true,
+              duplexType: 'lower' as const,
+              duplexPartnerFloorId: zemin!.id,
+            };
+          }
+          return f;
+        });
+
+        const sorted = normalizeFloorNamesAndHeights(updatedFloors);
+
+        return {
+          project: {
+            ...state.project,
+            floors: sorted,
+          }
+        };
+      }
+    });
+  },
+
   removeFloor: (floorId) => {
     set((state) => {
       if (!state.project) return {};
 
 
 
-      const updatedFloors = state.project.floors.filter((f) => f.id !== floorId);
+      const updatedFloors = normalizeFloorNamesAndHeights(state.project.floors.filter((f) => f.id !== floorId));
       
       return {
         project: {
@@ -587,7 +862,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         heightMeter: tempHeightMeter,
       };
 
-      const sortedFloors = floors.sort((a, b) => b.level - a.level);
+      const sortedFloors = normalizeFloorNamesAndHeights(floors);
 
       return {
         project: {
@@ -1034,10 +1309,10 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         return;
     }
 
-    const floorsWithHeights = floors.map(f => ({
+    const floorsWithHeights = normalizeFloorNamesAndHeights(floors.map(f => ({
       ...f,
       heightMeter: f.heightMeter ?? getDefaultFloorHeight(f.name, f.level, f.isBasement)
-    }));
+    })));
 
     set((state) => {
       if (!state.project) return {};
@@ -1073,11 +1348,91 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
       const isFreeform = get().designMode === 'freeform';
       const initializedReset = {
         ...reset,
-        floors: isFreeform ? [] : reset.floors
+        floors: normalizeFloorNamesAndHeights(isFreeform ? [] : reset.floors)
       };
       set({ project: initializedReset, loading: false, selectedElement: null, selectedFloorId: null });
     } catch (err: any) {
       set({ error: err.message || 'Proje sıfırlanırken hata oluştu', loading: false });
     }
+  },
+
+  addBlock: (name) => {
+    set((state) => {
+      if (!state.project) return {};
+      const newBlock = { id: `block_${generateId()}`, name };
+      const currentBlocks = state.project.blocks || [];
+      
+      let updatedBlocks = [...currentBlocks, newBlock];
+      if (currentBlocks.length === 0) {
+        const defaultBlock = { id: `block_default_${generateId()}`, name: 'A Blok' };
+        updatedBlocks = [defaultBlock, newBlock];
+
+        const updatedFloors = state.project.floors.map(floor => {
+          if (floor.isBasement) return floor;
+          const elements = floor.elements.map(el => ({
+            ...el,
+            blockId: el.blockId || defaultBlock.id
+          }));
+          return { ...floor, elements };
+        });
+
+        return {
+          project: {
+            ...state.project,
+            blocks: updatedBlocks,
+            floors: updatedFloors
+          }
+        };
+      }
+
+      return {
+        project: {
+          ...state.project,
+          blocks: updatedBlocks,
+        }
+      };
+    });
+  },
+
+  removeBlock: (blockId) => {
+    set((state) => {
+      if (!state.project) return {};
+      const currentBlocks = state.project.blocks || [];
+      const updatedBlocks = currentBlocks.filter(b => b.id !== blockId);
+
+      const fallbackBlockId = updatedBlocks[0]?.id || undefined;
+      const updatedFloors = state.project.floors.map((floor) => {
+        const elements = floor.elements
+          .map((el) => {
+            if (el.blockId === blockId) {
+              return { ...el, blockId: fallbackBlockId };
+            }
+            return el;
+          });
+        return { ...floor, elements };
+      });
+
+      return {
+        project: {
+          ...state.project,
+          blocks: updatedBlocks.length > 0 ? updatedBlocks : undefined,
+          floors: updatedFloors
+        }
+      };
+    });
+  },
+
+  updateBlockName: (blockId, name) => {
+    set((state) => {
+      if (!state.project) return {};
+      const currentBlocks = state.project.blocks || [];
+      const updatedBlocks = currentBlocks.map(b => b.id === blockId ? { ...b, name } : b);
+      return {
+        project: {
+          ...state.project,
+          blocks: updatedBlocks
+        }
+      };
+    });
   }
 }));

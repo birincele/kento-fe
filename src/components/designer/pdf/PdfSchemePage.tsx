@@ -1,6 +1,6 @@
 import React from 'react';
 import { Project, ElementType } from '../../../types/project';
-import { normalizeElementWidths } from '../../../utils/calculations';
+import { normalizeElementWidths, computeElementCoords } from '../../../utils/calculations';
 import { getElementIcon, getElementLabel } from '../../../utils/elementVisuals';
 import { PdfHeader } from './PdfHeader';
 import { PdfFooter } from './PdfFooter';
@@ -31,8 +31,9 @@ const getSoftRgba = (hexColor: string, alpha = 0.15): string => {
 };
 
 export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
-  // Sort floors: top floors first, basement last (level descending)
   const sortedFloors = [...project.floors].sort((a, b) => b.level - a.level);
+  const topmostFloor = sortedFloors[0];
+  const hasRoofElements = topmostFloor && (topmostFloor.elements.some(el => el.type === 'penthouse') || topmostFloor.name.toLowerCase().includes('çatı') || (topmostFloor.isDuplex && topmostFloor.duplexType === 'upper'));
   
   const aboveGroundFloors = project.floors.filter(f => !f.isBasement && f.level >= 0).sort((a, b) => a.level - b.level);
   const basementFloors = project.floors.filter(f => f.isBasement).sort((a, b) => b.level - a.level);
@@ -54,9 +55,7 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
     topKots[f.id] = currentTop;
     bottomKots[f.id] = currentTop - (f.heightMeter ?? 3.2);
     currentTop = bottomKots[f.id];
-  });
-
-  // SVG dimensions
+  });  // SVG dimensions
   const svgWidth = 580;
   const svgHeight = 380;
   const buildingLeft = 80;
@@ -85,6 +84,19 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
     return (val > 0 ? '+' : '') + val.toFixed(2);
   };
 
+  const roofY = hasRoofElements ? groundY - topKots[topmostFloor.id] * scale : 0;
+  const roofFHeight = hasRoofElements ? (topmostFloor.heightMeter ?? 3.0) * scale - 3 : 0;
+  const roofApexHeight = 1.6 * scale;
+
+  const frameY = hasRoofElements ? roofY + roofFHeight : buildingTopY;
+  const frameHeight = hasRoofElements ? availableHeight - (roofY + roofFHeight - buildingTopY) : availableHeight;
+
+  const activeBlocks = project.blocks && project.blocks.length > 1 ? project.blocks : [];
+  const numBlocks = activeBlocks.length;
+  const blockWidth = numBlocks > 1 ? (buildingWidth - (numBlocks - 1) * 40) / numBlocks : buildingWidth;
+
+  const elCoords = computeElementCoords(project, buildingLeft, buildingWidth, groundY, scale, 45, 40);
+
   return (
     <div className="pdf-page flex flex-col justify-between bg-white text-slate-900 select-text p-[16mm] min-h-[297mm] w-[210mm] box-border">
       <PdfHeader project={project} title="Şematik Bina Paylaşım Çizimi" />
@@ -107,6 +119,37 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
             className="w-full h-full"
           >
+            <defs>
+              {hasRoofElements && (
+                numBlocks > 1 ? (
+                  activeBlocks.map((block, blockIdx) => {
+                    const blockLeft = buildingLeft + blockIdx * (blockWidth + 40);
+                    return (
+                      <clipPath key={block.id} id={`roof-clip-${block.id}`}>
+                        <polygon
+                          points={`
+                            ${blockLeft},${roofY + roofFHeight}
+                            ${blockLeft + blockWidth / 2},${roofY - roofApexHeight}
+                            ${blockLeft + blockWidth},${roofY + roofFHeight}
+                          `}
+                        />
+                      </clipPath>
+                    );
+                  })
+                ) : (
+                  <clipPath id="roof-clip">
+                    <polygon
+                      points={`
+                        ${buildingLeft},${roofY + roofFHeight}
+                        ${buildingLeft + buildingWidth / 2},${roofY - roofApexHeight}
+                        ${buildingLeft + buildingWidth},${roofY + roofFHeight}
+                      `}
+                    />
+                  </clipPath>
+                )
+              )}
+            </defs>
+
             {/* Elegant Background Grid Lines */}
             <g opacity="0.1">
               <line x1={buildingLeft} y1="20" x2={buildingLeft} y2={svgHeight - 20} stroke="#1e293b" strokeWidth="1" strokeDasharray="3,3" />
@@ -114,39 +157,163 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
             </g>
 
             {/* Roof Representation */}
-            <g>
-              <polygon
-                points={`
-                  ${buildingLeft - 2},${buildingTopY}
-                  ${buildingLeft + buildingWidth / 2},${buildingTopY - 28}
-                  ${buildingLeft + buildingWidth + 2},${buildingTopY}
-                `}
-                fill="#f1f5f9"
-                stroke="#475569"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-              <line
-                x1={buildingLeft + buildingWidth / 2}
-                y1={buildingTopY - 28}
-                x2={buildingLeft + buildingWidth / 2}
-                y2={buildingTopY}
-                stroke="#94a3b8"
-                strokeWidth="1"
-                strokeDasharray="2,2"
-              />
-            </g>
+            {!hasRoofElements && (
+              numBlocks > 1 ? (
+                (() => {
+                  return activeBlocks.map((block, blockIdx) => {
+                    const blockLeft = buildingLeft + blockIdx * (blockWidth + 40);
+                    return (
+                      <g key={`default-roof-${block.id}`}>
+                        <polygon
+                          points={`
+                            ${blockLeft - 2},${buildingTopY}
+                            ${blockLeft + blockWidth / 2},${buildingTopY - 28}
+                            ${blockLeft + blockWidth + 2},${buildingTopY}
+                          `}
+                          fill="#f1f5f9"
+                          stroke="#475569"
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
+                        />
+                        <line
+                          x1={blockLeft + blockWidth / 2}
+                          y1={buildingTopY - 28}
+                          x2={blockLeft + blockWidth / 2}
+                          y2={buildingTopY}
+                          stroke="#94a3b8"
+                          strokeWidth="1"
+                          strokeDasharray="2,2"
+                        />
+                        {/* Chimney */}
+                        {(() => {
+                          const chimneyX = blockLeft + blockWidth - 30;
+                          const distX = (blockWidth / 2) - 30;
+                          const chimneyBaseY = (buildingTopY - 28) + (distX / (blockWidth / 2 + 2)) * 28;
+                          return (
+                            <g>
+                              <rect
+                                x={chimneyX}
+                                y={chimneyBaseY - 15}
+                                width={10}
+                                height={15}
+                                fill="#cbd5e1"
+                                stroke="#475569"
+                                strokeWidth="0.75"
+                              />
+                              <rect
+                                x={chimneyX - 2}
+                                y={chimneyBaseY - 17}
+                                width={14}
+                                height={2}
+                                fill="#475569"
+                              />
+                            </g>
+                          );
+                        })()}
+                      </g>
+                    );
+                  });
+                })()
+              ) : (
+                <g>
+                  <polygon
+                    points={`
+                      ${buildingLeft - 2},${buildingTopY}
+                      ${buildingLeft + buildingWidth / 2},${buildingTopY - 28}
+                      ${buildingLeft + buildingWidth + 2},${buildingTopY}
+                    `}
+                    fill="#f1f5f9"
+                    stroke="#475569"
+                    strokeWidth="1.5"
+                    strokeLinejoin="round"
+                  />
+                  <line
+                    x1={buildingLeft + buildingWidth / 2}
+                    y1={buildingTopY - 28}
+                    x2={buildingLeft + buildingWidth / 2}
+                    y2={buildingTopY}
+                    stroke="#94a3b8"
+                    strokeWidth="1"
+                    strokeDasharray="2,2"
+                  />
+                  {/* Modern Chimney block sitting exactly on the roof slope */}
+                  {(() => {
+                    const chimneyX = buildingLeft + buildingWidth - 55;
+                    const distFromCenter = buildingWidth / 2 - 55;
+                    const chimneyBaseY = (buildingTopY - 28) + (distFromCenter / (buildingWidth / 2 + 2)) * 28;
+                    return (
+                      <g>
+                        <rect
+                          x={chimneyX}
+                          y={chimneyBaseY - 15}
+                          width={10}
+                          height={15}
+                          fill="#cbd5e1"
+                          stroke="#475569"
+                          strokeWidth="0.75"
+                        />
+                        <rect
+                          x={chimneyX - 2}
+                          y={chimneyBaseY - 17}
+                          width={14}
+                          height={2}
+                          fill="#475569"
+                        />
+                      </g>
+                    );
+                  })()}
+                </g>
+              )
+            )}
 
             {/* Building Frame */}
-            <rect
-              x={buildingLeft}
-              y={buildingTopY}
-              width={buildingWidth}
-              height={availableHeight}
-              fill="none"
-              stroke="#475569"
-              strokeWidth="1.5"
-            />
+            {basementFloors.length > 0 && (
+              <rect
+                x={buildingLeft}
+                y={groundY}
+                width={buildingWidth}
+                height={totalBasementHeightMeters * scale}
+                fill="none"
+                stroke="#475569"
+                strokeWidth="1.5"
+              />
+            )}
+
+            {numBlocks > 1 ? (
+              activeBlocks.map((block, blockIdx) => {
+                const blockLeft = buildingLeft + blockIdx * (blockWidth + 40);
+                const aboveGroundFrameY = frameY;
+                const aboveGroundFrameHeight = groundY - aboveGroundFrameY;
+                return (
+                  <rect
+                    key={`frame-${block.id}`}
+                    x={blockLeft}
+                    y={aboveGroundFrameY}
+                    width={blockWidth}
+                    height={aboveGroundFrameHeight}
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth="1.5"
+                  />
+                );
+              })
+            ) : (
+              (() => {
+                const aboveGroundFrameY = frameY;
+                const aboveGroundFrameHeight = groundY - aboveGroundFrameY;
+                return (
+                  <rect
+                    x={buildingLeft}
+                    y={aboveGroundFrameY}
+                    width={buildingWidth}
+                    height={aboveGroundFrameHeight}
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth="1.5"
+                  />
+                );
+              })()
+            )}
 
             {/* Render each floor row */}
             {sortedFloors.map((floor, fIdx) => {
@@ -154,80 +321,205 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
               const h = (floor.heightMeter ?? 3.0) * scale;
               const fHeight = h - 3; // gap between floors
               const bottomKot = bottomKots[floor.id];
-              const elWidths = normalizeElementWidths(floor.elements, buildingWidth, 45);
-              let curX = buildingLeft;
-
-              // Calculate floor total area
+              const isTop = fIdx === 0;
+              const isRoofFloor = isTop && (floor.elements.some(el => el.type === 'penthouse') || floor.name.toLowerCase().includes('çatı') || (floor.isDuplex && floor.duplexType === 'upper'));
+              const roofApexHeight = 1.6 * scale;
               const floorTotalGross = floor.elements.reduce((sum, el) => sum + el.grossM2, 0);
 
               return (
                 <g key={floor.id}>
-                  {/* Floor Outer box */}
-                  <rect
-                    x={buildingLeft}
-                    y={y}
-                    width={buildingWidth}
-                    height={fHeight}
-                    fill={floor.isBasement ? '#f8fafc' : '#ffffff'}
-                    stroke="#e2e8f0"
-                    strokeWidth="1"
-                  />
+                  {/* Floor Outer structures */}
+                  {floor.isBasement || floor.level < 0 || numBlocks <= 1 ? (
+                    isRoofFloor ? (
+                      <g>
+                        <polygon
+                          points={`
+                            ${buildingLeft - 2},${y + fHeight}
+                            ${buildingLeft + buildingWidth / 2},${y - roofApexHeight}
+                            ${buildingLeft + buildingWidth + 2},${y + fHeight}
+                          `}
+                          fill="#f1f5f9"
+                          stroke="#475569"
+                          strokeWidth="1.5"
+                          strokeLinejoin="round"
+                        />
+                        <line
+                          x1={buildingLeft + buildingWidth / 2}
+                          y1={y - roofApexHeight}
+                          x2={buildingLeft + buildingWidth / 2}
+                          y2={y + fHeight}
+                          stroke="#94a3b8"
+                          strokeWidth="1"
+                          strokeDasharray="2,2"
+                        />
+                        {/* Dynamic Chimney */}
+                        {(() => {
+                          const chimneyX = buildingLeft + buildingWidth - 55;
+                          const distFromCenter = buildingWidth / 2 - 55;
+                          const chimneyBaseY = (y - roofApexHeight) + (distFromCenter / (buildingWidth / 2 + 2)) * (fHeight + roofApexHeight);
+                          return (
+                            <g>
+                              <rect
+                                x={chimneyX}
+                                y={chimneyBaseY - 15}
+                                width={10}
+                                height={15}
+                                fill="#cbd5e1"
+                                stroke="#475569"
+                                strokeWidth="0.75"
+                              />
+                              <rect
+                                x={chimneyX - 2}
+                                y={chimneyBaseY - 17}
+                                width={14}
+                                height={2}
+                                fill="#475569"
+                              />
+                            </g>
+                          );
+                        })()}
+                      </g>
+                    ) : (
+                      <rect
+                        x={buildingLeft}
+                        y={y}
+                        width={buildingWidth}
+                        height={fHeight}
+                        fill={floor.isBasement ? '#f8fafc' : '#ffffff'}
+                        stroke="#e2e8f0"
+                        strokeWidth="1"
+                      />
+                    )
+                  ) : (
+                    activeBlocks.map((block, blockIdx) => {
+                      const blockLeft = buildingLeft + blockIdx * (blockWidth + 40);
+                      return isRoofFloor ? (
+                        <g key={`roof-${block.id}`}>
+                          <polygon
+                            points={`
+                              ${blockLeft - 2},${y + fHeight}
+                              ${blockLeft + blockWidth / 2},${y - roofApexHeight}
+                              ${blockLeft + blockWidth + 2},${y + fHeight}
+                            `}
+                            fill="#f1f5f9"
+                            stroke="#475569"
+                            strokeWidth="1.5"
+                            strokeLinejoin="round"
+                          />
+                          <line
+                            x1={blockLeft + blockWidth / 2}
+                            y1={y - roofApexHeight}
+                            x2={blockLeft + blockWidth / 2}
+                            y2={y + fHeight}
+                            stroke="#94a3b8"
+                            strokeWidth="1"
+                            strokeDasharray="2,2"
+                          />
+                          {/* Dynamic Chimney */}
+                          {(() => {
+                            const chimneyX = blockLeft + blockWidth - 30;
+                            const distX = (blockWidth / 2) - 30;
+                            const chimneyBaseY = (y - roofApexHeight) + (distX / (blockWidth / 2 + 2)) * (fHeight + roofApexHeight);
+                            return (
+                              <g>
+                                <rect
+                                  x={chimneyX}
+                                  y={chimneyBaseY - 15}
+                                  width={10}
+                                  height={15}
+                                  fill="#cbd5e1"
+                                  stroke="#475569"
+                                  strokeWidth="0.75"
+                                />
+                                <rect
+                                  x={chimneyX - 2}
+                                  y={chimneyBaseY - 17}
+                                  width={14}
+                                  height={2}
+                                  fill="#475569"
+                                />
+                              </g>
+                            );
+                          })()}
+                        </g>
+                      ) : (
+                        <rect
+                          key={`floor-bg-${block.id}`}
+                          x={blockLeft}
+                          y={y}
+                          width={blockWidth}
+                          height={fHeight}
+                          fill="#ffffff"
+                          stroke="#e2e8f0"
+                          strokeWidth="1"
+                        />
+                      );
+                    })
+                  )}
 
                   {/* Render Elements inside floor */}
-                  {floor.elements.map((el, elIdx) => {
-                    const w = elWidths[elIdx];
-                    const xVal = curX;
-                    curX += w;
+                  {floor.elements.map((el) => {
+                    const coords = elCoords[el.id];
+                    if (!coords) return null;
 
                     const owner = project.owners.find(o => o.id === el.ownerId);
                     const isCommon = COMMON_AREA_TYPES.has(el.type) || el.ownerId === 'common' || owner?.type === 'common';
                     
-                    // Soft color styling
                     const ownerColor = owner?.color || '#cbd5e1';
                     const softBg = getSoftRgba(ownerColor, 0.12);
                     const label = getElementLabel(el.type);
                     const Icon = getElementIcon(el.type);
+                    
+                    const elBlockId = el.blockId || (activeBlocks.length > 0 ? activeBlocks[0].id : 'default');
+                    const clipPathId = isRoofFloor
+                      ? (numBlocks > 1 ? `url(#roof-clip-${elBlockId})` : 'url(#roof-clip)')
+                      : undefined;
 
                     return (
-                      <g key={el.id}>
-                        {/* Element box */}
+                      <g key={el.id} clipPath={clipPathId}>
                         <rect
-                          x={xVal + 0.5}
-                          y={y + 0.5}
-                          width={Math.max(w - 1, 0)}
-                          height={Math.max(fHeight - 1, 0)}
+                          x={coords.x + 0.5}
+                          y={coords.y + 0.5}
+                          width={Math.max(coords.width - 1, 0)}
+                          height={Math.max(coords.height - 1, 0)}
                           fill={isCommon ? '#f1f5f9' : softBg}
                           stroke={isCommon ? '#cbd5e1' : ownerColor}
                           strokeWidth={isCommon ? '0.75' : '1.5'}
                         />
 
-                        {/* Top bar for owner color */}
                         {!isCommon && (
                           <line
-                            x1={xVal + 0.5}
-                            y1={y + 1}
-                            x2={xVal + w - 0.5}
-                            y2={y + 1}
+                            x1={coords.x + 0.5}
+                            y1={coords.y + 1}
+                            x2={coords.x + coords.width - 0.5}
+                            y2={coords.y + 1}
                             stroke={ownerColor}
                             strokeWidth="3"
                           />
                         )}
 
-                        {/* Text and labels */}
                         <foreignObject
-                          x={xVal + 1}
-                          y={y + 3}
-                          width={Math.max(w - 2, 0)}
-                          height={Math.max(fHeight - 5, 0)}
+                          x={coords.x + 1}
+                          y={coords.y + 3}
+                          width={Math.max(coords.width - 2, 0)}
+                          height={Math.max(coords.height - 5, 0)}
                         >
-                          <div className="w-full h-full flex flex-col justify-between items-center text-[7px] text-slate-800 p-0.5 select-none leading-none text-center">
+                          <div className="w-full h-full flex flex-col justify-between items-center text-[7px] text-slate-800 p-0.5 select-none leading-none text-center relative">
+                            {!isCommon && owner && (
+                              <div
+                                className="absolute top-0 right-0 w-3 h-3 rounded-sm flex items-center justify-center text-[5.5px] font-bold text-white shadow-sm"
+                                style={{ backgroundColor: owner.color }}
+                              >
+                                {owner.name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
                             {isCommon ? (
                               <div className="flex-1 flex items-center justify-center py-0.5">
                                 <Icon className="w-3.5 h-3.5 text-slate-500 stroke-[1.75]" />
                               </div>
                             ) : (
                               <>
-                                <span className="font-bold text-slate-900 truncate w-full">
+                                <span className={`font-bold text-slate-900 truncate w-full ${owner ? 'pr-3.5' : ''}`}>
                                   {el.name}
                                 </span>
                                 <span className="text-[6px] text-slate-500 truncate w-full">
@@ -292,6 +584,65 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
               );
             })}
 
+            {/* Duplex stair connections */}
+            {(() => {
+              return sortedFloors.flatMap(floor => 
+                floor.elements.map(el => {
+                  if (!el.linkedElementId) return null;
+                  if (el.id > el.linkedElementId) return null; 
+
+                  const partnerEl = sortedFloors.flatMap(f => f.elements).find(e => e.id === el.linkedElementId);
+                  if (!partnerEl) return null;
+
+                  const coordsA = elCoords[el.id];
+                  const coordsB = elCoords[partnerEl.id];
+                  if (!coordsA || !coordsB) return null;
+
+                  const upperCoords = coordsA.y < coordsB.y ? coordsA : coordsB;
+                  const lowerCoords = coordsA.y < coordsB.y ? coordsB : coordsA;
+
+                  const stairWidth = 10;
+                  const rectX = lowerCoords.width > 60
+                    ? lowerCoords.x + lowerCoords.width - 15 - stairWidth
+                    : (lowerCoords.x + lowerCoords.width / 2 - stairWidth / 2);
+                  const rectY = upperCoords.y + upperCoords.height - 8;
+                  const rectW = stairWidth;
+                  const rectH = (lowerCoords.y + 8) - rectY;
+
+                  const steps = [];
+                  const stepGap = 3;
+                  for (let sy = rectY + stepGap; sy < rectY + rectH - 1.5; sy += stepGap) {
+                    steps.push(
+                      <line
+                        key={sy}
+                        x1={rectX}
+                        y1={sy}
+                        x2={rectX + rectW}
+                        y2={sy}
+                        stroke="#475569"
+                        strokeWidth="0.5"
+                      />
+                    );
+                  }
+
+                  return (
+                    <g key={`stair-pdf-${el.id}`} className="pointer-events-none">
+                      <rect
+                        x={rectX}
+                        y={rectY}
+                        width={rectW}
+                        height={rectH}
+                        fill="#ffffff"
+                        stroke="#475569"
+                        strokeWidth="0.75"
+                      />
+                      {steps}
+                    </g>
+                  );
+                })
+              );
+            })()}
+
             {/* Ground line (inclined custom path) */}
             <g>
               <path
@@ -336,7 +687,7 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
 
         {/* Legend block at bottom */}
         <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50">
-          <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+          <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-2">
             HAK SAHİPLERİ LEJANDI
           </h4>
           <div className="flex flex-wrap gap-4">
