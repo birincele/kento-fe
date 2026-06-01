@@ -90,6 +90,7 @@ interface OfferDesignerState {
   addBlock: (name: string) => void;
   removeBlock: (blockId: string) => void;
   updateBlockName: (blockId: string, name: string) => void;
+  toggleSharedBasement: (floorId: string) => void;
   
   // Owner Actions
   addOwner: (owner: Omit<Owner, 'id'>) => void;
@@ -479,6 +480,7 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
 
         const existingCount = floor.elements.filter((el) => el.type === type).length;
         const newElement = createDefaultElement(type, ownerId, existingCount, index + 1);
+        newElement.blockId = finalBlockId;
 
         const newElements = [...floor.elements];
         newElements.splice(index, 0, newElement);
@@ -1431,6 +1433,21 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
         project: {
           ...state.project,
           blocks: updatedBlocks
+        }
+      };
+    });
+  },
+
+  toggleSharedBasement: (floorId) => {
+    set((state) => {
+      if (!state.project) return {};
+      const updatedFloors = state.project.floors.map(f =>
+        f.id === floorId ? { ...f, isSharedBasement: !f.isSharedBasement } : f
+      );
+      return {
+        project: {
+          ...state.project,
+          floors: updatedFloors
         }
       };
     });

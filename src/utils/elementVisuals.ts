@@ -82,105 +82,105 @@ export const getElementVisualStyle = (type: ElementType): ElementVisualStyle => 
   switch (type) {
     case 'apartment':
       return {
-        bgClass: 'bg-orange-50/60',
+        bgClass: 'bg-orange-50',
         patternClass: '',
-        borderClass: 'border-orange-200/50',
+        borderClass: 'border-orange-350',
       };
     case 'shop':
       return {
-        bgClass: 'bg-emerald-50/60',
-        patternClass: 'border-b-[3px] border-b-emerald-400/50', // Vitrin hissi
-        borderClass: 'border-emerald-200/50',
+        bgClass: 'bg-emerald-50/80',
+        patternClass: 'border-b-[3px] border-b-emerald-500', // Vitrin hissi
+        borderClass: 'border-emerald-350',
       };
     case 'office':
       return {
-        bgClass: 'bg-blue-50/60',
+        bgClass: 'bg-blue-50/90',
         patternClass: '',
-        borderClass: 'border-blue-200/50',
+        borderClass: 'border-blue-350',
       };
     case 'parking':
       return {
         bgClass: 'bg-slate-100',
-        patternClass: 'bg-[repeating-linear-gradient(45deg,transparent,transparent_4px,rgba(0,0,0,0.03)_4px,rgba(0,0,0,0.03)_8px)]',
-        borderClass: 'border-slate-300',
+        patternClass: 'bg-[repeating-linear-gradient(45deg,transparent,transparent_6px,rgba(71,85,105,0.06)_6px,rgba(71,85,105,0.06)_12px)]',
+        borderClass: 'border-slate-400',
       };
     case 'stairs':
       return {
-        bgClass: 'bg-gray-100/80',
-        patternClass: 'bg-[repeating-linear-gradient(0deg,transparent,transparent_4px,rgba(0,0,0,0.04)_4px,rgba(0,0,0,0.04)_6px)]',
-        borderClass: 'border-gray-300',
+        bgClass: 'bg-zinc-150/90',
+        patternClass: 'bg-[repeating-linear-gradient(0deg,transparent,transparent_5px,rgba(0,0,0,0.06)_5px,rgba(0,0,0,0.06)_7px)]',
+        borderClass: 'border-zinc-400',
       };
     case 'elevator':
       return {
-        bgClass: 'bg-gray-200/60',
-        patternClass: 'border-x-2 border-x-gray-400/30',
-        borderClass: 'border-gray-300',
+        bgClass: 'bg-zinc-200',
+        patternClass: 'border-x-2 border-x-zinc-400/40',
+        borderClass: 'border-zinc-400',
       };
     case 'shelter':
       return {
-        bgClass: 'bg-stone-200/80',
-        patternClass: '',
-        borderClass: 'border-stone-400/50',
+        bgClass: 'bg-stone-200/90',
+        patternClass: 'bg-[repeating-linear-gradient(-45deg,transparent,transparent_6px,rgba(120,113,108,0.08)_6px,rgba(120,113,108,0.08)_12px)]',
+        borderClass: 'border-stone-450',
       };
     case 'technical':
       return {
-        bgClass: 'bg-zinc-100/90',
-        patternClass: 'bg-[radial-gradient(rgba(0,0,0,0.05)_1px,transparent_1px)] bg-[size:6px_6px]',
-        borderClass: 'border-zinc-300',
+        bgClass: 'bg-neutral-150',
+        patternClass: 'bg-[radial-gradient(rgba(0,0,0,0.08)_1.5px,transparent_1.5px)] bg-[size:8px_8px]',
+        borderClass: 'border-neutral-400',
       };
     case 'terrace':
       return {
-        bgClass: 'bg-sky-50/40',
+        bgClass: 'bg-sky-50/70',
         patternClass: '',
-        borderClass: 'border-sky-200/40 border-dashed',
+        borderClass: 'border-sky-350 border-dashed',
       };
     case 'duplex':
       return {
-        bgClass: 'bg-amber-50/70',
-        patternClass: 'border-t-[3px] border-t-amber-300/60', // Çatı hissi
-        borderClass: 'border-amber-200/50',
+        bgClass: 'bg-amber-50',
+        patternClass: 'border-t-[3px] border-t-amber-400', // Çatı hissi
+        borderClass: 'border-amber-350',
       };
     case 'warehouse':
       return {
-        bgClass: 'bg-neutral-100',
+        bgClass: 'bg-neutral-200/90',
         patternClass: '',
-        borderClass: 'border-neutral-300',
+        borderClass: 'border-neutral-400',
       };
     case 'penthouse':
       return {
-        bgClass: 'bg-amber-50/50',
-        patternClass: 'border-t-[3px] border-t-amber-400/60',
-        borderClass: 'border-amber-200/50',
+        bgClass: 'bg-amber-50',
+        patternClass: 'border-t-[3px] border-t-amber-400',
+        borderClass: 'border-amber-350',
       };
     case 'balcony':
       return {
-        bgClass: 'bg-orange-50/40',
+        bgClass: 'bg-orange-50/60',
         patternClass: '',
-        borderClass: 'border-orange-200/40 border-dashed',
+        borderClass: 'border-orange-300 border-dashed',
       };
     case 'hallway':
       return {
-        bgClass: 'bg-slate-50/70',
+        bgClass: 'bg-slate-100/80',
         patternClass: '',
-        borderClass: 'border-slate-200',
+        borderClass: 'border-slate-350',
       };
     case 'shaft':
       return {
-        bgClass: 'bg-zinc-200/40',
-        patternClass: 'bg-[repeating-linear-gradient(-45deg,transparent,transparent_4px,rgba(0,0,0,0.03)_4px,rgba(0,0,0,0.03)_8px)]',
-        borderClass: 'border-zinc-300',
+        bgClass: 'bg-zinc-200',
+        patternClass: 'bg-[repeating-linear-gradient(-45deg,transparent,transparent_5px,rgba(0,0,0,0.06)_5px,rgba(0,0,0,0.06)_10px)]',
+        borderClass: 'border-zinc-400',
       };
     case 'common':
       return {
-        bgClass: 'bg-violet-50/40',
+        bgClass: 'bg-violet-100/70',
         patternClass: '',
-        borderClass: 'border-violet-200/40',
+        borderClass: 'border-violet-300',
       };
     default:
       return {
-        bgClass: 'bg-gray-50',
+        bgClass: 'bg-gray-100',
         patternClass: '',
-        borderClass: 'border-gray-200',
+        borderClass: 'border-gray-300',
       };
   }
 };

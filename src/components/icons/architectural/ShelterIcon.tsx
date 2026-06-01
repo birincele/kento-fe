@@ -4,6 +4,11 @@ interface IconProps extends React.SVGProps<SVGSVGElement> {
   size?: number;
 }
 
+/**
+ * ShelterIcon — Underground emergency shelter / sığınak
+ * Shows a ground line, an above-ground house, and an underground basement room
+ * with a clear downward arrow pointing to it. Simple, bold, and highly recognizable.
+ */
 export const ShelterIcon: React.FC<IconProps> = ({ size = 20, className, ...props }) => {
   return (
     <svg
@@ -18,15 +23,18 @@ export const ShelterIcon: React.FC<IconProps> = ({ size = 20, className, ...prop
       className={className}
       {...props}
     >
-      {/* Octagon heavy concrete enclosure */}
-      <polygon points="8,3 16,3 21,8 21,16 16,21 8,21 3,16 3,8" />
-      
-      {/* Inner circular safety room */}
-      <circle cx="12" cy="12" r="5" strokeDasharray="2,1" />
-      
-      {/* Structural cross reinforcement bars */}
-      <line x1="8.5" y1="8.5" x2="15.5" y2="15.5" />
-      <line x1="15.5" y1="8.5" x2="8.5" y2="15.5" />
+      {/* Ground line */}
+      <line x1="2" y1="14" x2="22" y2="14" strokeWidth={2} />
+
+      {/* Above ground house outline */}
+      <path d="M6 14V8l6-4 6 4v6" />
+
+      {/* Underground shelter room */}
+      <rect x="7" y="14" width="10" height="6" rx="1" fill="currentColor" fillOpacity="0.1" />
+
+      {/* Downward entry arrow */}
+      <path d="M12 7v8" strokeWidth={2} />
+      <path d="M9 12l3 3 3-3" strokeWidth={2} />
     </svg>
   );
 };

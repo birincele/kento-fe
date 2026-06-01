@@ -252,8 +252,8 @@ export const computeElementCoords = (
     const h = (floor.heightMeter ?? 3.0) * scale;
     const height = isRoofFloor ? h : h - 5;
 
-    // Shared layout for basements or single block config
-    if (floor.isBasement || floor.level < 0 || numBlocks <= 1) {
+    // Shared layout for basements, single block config, or shared basement floors
+    if (floor.isBasement || floor.level < 0 || numBlocks <= 1 || (floor.isSharedBasement && numBlocks > 1)) {
       let elWidths: number[];
       if (isRoofFloor) {
         const count = floor.elements.length;

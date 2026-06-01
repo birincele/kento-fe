@@ -130,6 +130,10 @@ interface FloorBlockAreaProps {
   height: number;
   isRoofFloor: boolean;
   level: number;
+  isSharedBasement?: boolean;
+  isEmpty?: boolean;
+  blockName?: string;
+  onQuickAdd?: () => void;
 }
 
 const FloorBlockArea: React.FC<FloorBlockAreaProps> = ({
@@ -140,7 +144,11 @@ const FloorBlockArea: React.FC<FloorBlockAreaProps> = ({
   width,
   height,
   isRoofFloor,
-  level
+  level,
+  isSharedBasement,
+  isEmpty,
+  blockName,
+  onQuickAdd,
 }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: `${floorId}_${blockId}`,
@@ -203,6 +211,44 @@ const FloorBlockArea: React.FC<FloorBlockAreaProps> = ({
             );
           })()}
         </g>
+      ) : isSharedBasement ? (
+        <g>
+          {/* Ortak bodrum: diagonal hatching pattern */}
+          <defs>
+            <pattern id={`shared-hatch-${floorId}`} patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#b45309" strokeWidth="1.0" opacity="0.65" />
+            </pattern>
+          </defs>
+          <rect
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            fill={isOver ? 'rgba(217, 119, 6, 0.15)' : `url(#shared-hatch-${floorId})`}
+            stroke={isOver ? '#b45309' : '#d97706'}
+            strokeWidth={isOver ? '2.5' : '2'}
+            strokeDasharray="5,3"
+            className="transition-all duration-200"
+          />
+          {/* Base fill underneath the hatching */}
+          <rect
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            fill="rgba(245, 158, 11, 0.16)"
+            className="pointer-events-none"
+          />
+          {/* Slab line */}
+          <line
+            x1={x}
+            y1={y + height}
+            x2={x + width}
+            y2={y + height}
+            stroke="#b45309"
+            strokeWidth="2.5"
+          />
+        </g>
       ) : (
         <g>
           <rect
@@ -237,9 +283,35 @@ const FloorBlockArea: React.FC<FloorBlockAreaProps> = ({
           </div>
         </foreignObject>
       )}
+
+      {/* Empty block placeholder — rendered INSIDE the droppable so drops are not blocked */}
+      {isEmpty && !isOver && (
+        <foreignObject x={x} y={y} width={width} height={height} className="pointer-events-none">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1 border border-dashed border-brand-sand-200 rounded p-1">
+            <span className="text-[8px] text-brand-navy-400 font-semibold italic select-none text-center">
+              Boş ({blockName})
+            </span>
+            {onQuickAdd && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  onQuickAdd();
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-brand-navy-950 hover:bg-brand-navy-900 text-white text-[7.5px] font-bold transition-all pointer-events-auto"
+              >
+                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg> Ekle
+              </button>
+            )}
+          </div>
+        </foreignObject>
+      )}
     </g>
   );
 };
+
+
 
 interface FloorRowProps {
   floor: Floor;
@@ -253,7 +325,7 @@ interface FloorRowProps {
 }
 
 const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot, onOpenQuickAdd, elCoords }) => {
-  const { selectedElement, selectElement, reorderElements, removeFloor, moveFloor, addElementToFloor, deleteElement, project, updateFloorHeight } = useOfferDesignerStore();
+  const { selectedElement, selectElement, reorderElements, removeFloor, moveFloor, addElementToFloor, deleteElement, project, updateFloorHeight, toggleSharedBasement } = useOfferDesignerStore();
 
   const floors = project?.floors || [];
   const floorIndex = floors.findIndex((f) => f.id === floor.id);
@@ -268,6 +340,10 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
 
   const activeBlocks = project?.blocks && project.blocks.length > 1 ? project.blocks : [];
   const numBlocks = activeBlocks.length;
+
+  // Ortak bodrum: çok bloklu yapıda tüm blokları kaplayan ortak alan
+  const isSharedBasement = !!floor.isSharedBasement && numBlocks > 1;
+
 
   const handleMove = (index: number, direction: 'left' | 'right', e: React.MouseEvent, blockElements: BuildingElement[]) => {
     e.stopPropagation();
@@ -308,7 +384,7 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
   return (
     <g>
       {/* 1. Floor block areas (background & structures) */}
-      {floor.isBasement || floor.level < 0 || numBlocks <= 1 ? (
+      {floor.isBasement || floor.level < 0 || numBlocks <= 1 || isSharedBasement ? (
         (() => {
           const targetBlockId = activeBlocks.length > 0 ? activeBlocks[0].id : 'default';
           const blockId = floor.isBasement || floor.level < 0 ? 'shared' : targetBlockId;
@@ -322,25 +398,37 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
               height={height}
               isRoofFloor={isRoofFloor}
               level={floor.level}
+              isSharedBasement={isSharedBasement}
             />
           );
         })()
       ) : (
         (() => {
           const blockWidth = (width - (numBlocks - 1) * 80) / numBlocks;
-          return activeBlocks.map((block, blockIdx) => (
-            <FloorBlockArea
-              key={block.id}
-              floorId={floor.id}
-              blockId={block.id}
-              x={buildingLeft + blockIdx * (blockWidth + 80)}
-              y={y}
-              width={blockWidth}
-              height={height}
-              isRoofFloor={isRoofFloor}
-              level={floor.level}
-            />
-          ));
+          return activeBlocks.map((block, blockIdx) => {
+            const blockElements = floor.elements.filter(el => {
+              if (el.blockId === block.id) return true;
+              if (!el.blockId || !activeBlocks.some(b => b.id === el.blockId)) return blockIdx === 0;
+              return false;
+            });
+            const bx = buildingLeft + blockIdx * (blockWidth + 80);
+            return (
+              <FloorBlockArea
+                key={block.id}
+                floorId={floor.id}
+                blockId={block.id}
+                x={bx}
+                y={y}
+                width={blockWidth}
+                height={height}
+                isRoofFloor={false}
+                level={floor.level}
+                isEmpty={blockElements.length === 0}
+                blockName={block.name}
+                onQuickAdd={() => onOpenQuickAdd(floor.id, bx + blockWidth / 2 - 65, y + height / 2 - 10, block.id)}
+              />
+            );
+          });
         })()
       )}
 
@@ -382,6 +470,26 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
           <span className="text-[7.5px] font-bold text-brand-navy-500 uppercase leading-none mt-0.5">
             Kot: {formatKot(bottomKot)}m • {floorTotal} m²
           </span>
+          {/* Ortak Bodrum Toggle — sadece bodrum ve çok bloklu yapıda göster */}
+          {(floor.isBasement || floor.level < 0) && numBlocks > 1 && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                toggleSharedBasement(floor.id);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[7px] font-bold transition-all border mt-0.5 ${
+                isSharedBasement
+                  ? 'bg-amber-100 border-amber-400 text-amber-800'
+                  : 'bg-white border-brand-sand-300 text-brand-navy-500 hover:border-amber-300 hover:text-amber-700'
+              }`}
+              title={isSharedBasement ? 'Blok bazında göster' : 'Ortak bodrum olarak işaretle'}
+            >
+              <span>{isSharedBasement ? '⊞ Ortak' : '⊟ Blok Bazlı'}</span>
+            </button>
+          )}
+
           <div className="flex items-center gap-1.5 mt-1 relative">
             <div className="flex items-center gap-0.5 shrink-0">
               <span className="text-[7px] font-bold text-brand-navy-450 uppercase">H:</span>
@@ -434,10 +542,11 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
       </foreignObject>
 
       {/* 4. Render Elements or Empty Placeholders inside Floor */}
-      {floor.isBasement || floor.level < 0 || numBlocks <= 1 ? (
+      {floor.isBasement || floor.level < 0 || numBlocks <= 1 || isSharedBasement ? (
         (() => {
           const targetBlockId = activeBlocks.length > 0 ? activeBlocks[0].id : 'default';
           const blockId = floor.isBasement || floor.level < 0 ? 'shared' : targetBlockId;
+
           
           if (floor.elements.length === 0) {
             return (
@@ -500,30 +609,8 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
               }
               return false;
             });
-            const blockLeft = buildingLeft + blockIdx * (blockWidth + 80);
 
-            if (blockElements.length === 0) {
-              return (
-                <foreignObject key={`empty-${block.id}`} x={blockLeft} y={y} width={blockWidth} height={height}>
-                  <div className="w-full h-full flex flex-col items-center justify-center gap-1 border border-dashed border-brand-sand-200 rounded p-1">
-                    <span className="text-[8px] text-brand-navy-400 font-semibold italic select-none text-center">
-                      Boş ({block.name})
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        onOpenQuickAdd(floor.id, blockLeft + blockWidth / 2 - 65, y + height / 2 - 10, block.id);
-                      }}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-brand-navy-950 hover:bg-brand-navy-900 text-white text-[7.5px] font-bold transition-all"
-                    >
-                      <Plus className="w-2 h-2" /> Ekle
-                    </button>
-                  </div>
-                </foreignObject>
-              );
-            }
+            if (blockElements.length === 0) return null;
 
             return blockElements.map((el, idx) => {
               const coords = elCoords[el.id];
@@ -557,6 +644,7 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
     </g>
   );
 };
+
 
 export const BuildingCanvas: React.FC = () => {
   const { project, addFloor, addDuplexFloor, addElementToFloor, updateGroundLine, addBlock, removeBlock, updateBlockName } = useOfferDesignerStore();
@@ -867,65 +955,136 @@ export const BuildingCanvas: React.FC = () => {
             </g>
 
             {/* 1. ROOF (ÇATI) - Elevated architectural shape */}
-            {!hasRoofElements && (
-              <g>
-                <polygon
-                  points={`
-                    ${buildingLeft - 4},${roofY}
-                    ${buildingLeft + buildingWidth / 2},${roofY - 45}
-                    ${buildingLeft + buildingWidth + 4},${roofY}
-                  `}
-                  fill="url(#roofGrad)"
-                  stroke="#64748b"
-                  strokeWidth="1.25"
-                  strokeLinejoin="round"
-                />
-                
-                {/* Fine architectural ridge decoration lines */}
-                <line
-                  x1={buildingLeft + buildingWidth / 2}
-                  y1={roofY - 45}
-                  x2={buildingLeft + buildingWidth / 2}
-                  y2={roofY}
-                  stroke="#94a3b8"
-                  strokeWidth="0.75"
-                  strokeDasharray="3,3"
-                />
-
-                {/* Left and Right Roof Parapets */}
-                <rect x={buildingLeft - 4} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
-                <rect x={buildingLeft + buildingWidth - 1} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
-                
-                {/* Modern Chimney block sitting exactly on the roof slope */}
-                {(() => {
-                  const chimneyX = buildingLeft + buildingWidth - 85;
-                  const distFromCenter = buildingWidth / 2 - 85;
-                  const chimneyBaseY = (roofY - 45) + (distFromCenter / (buildingWidth / 2 + 4)) * 45;
-                  return (
-                    <g>
-                      <rect
-                        x={chimneyX}
-                        y={chimneyBaseY - 22}
-                        width={14}
-                        height={22}
-                        fill="#cbd5e1"
-                        stroke="#64748b"
-                        strokeWidth="0.75"
-                      />
-                      <rect
-                        x={chimneyX - 2}
-                        y={chimneyBaseY - 25}
-                        width={18}
-                        height={3}
-                        fill="#475569"
-                      />
-                    </g>
-                  );
-                })()}
-
-
-              </g>
-            )}
+            {!hasRoofElements && (() => {
+              const activeBlocks = project.blocks && project.blocks.length > 1 ? project.blocks : [];
+              const numBlocks = activeBlocks.length;
+              
+              if (numBlocks > 1) {
+                // Per-block independent roofs
+                const gapBetweenBlocks = 80;
+                const blockWidth = (buildingWidth - (numBlocks - 1) * gapBetweenBlocks) / numBlocks;
+                return (
+                  <g>
+                    {activeBlocks.map((block, blockIdx) => {
+                      const bx = buildingLeft + blockIdx * (blockWidth + gapBetweenBlocks);
+                      const roofPeakHeight = 38;
+                      const chimneyXLocal = blockWidth - 32;
+                      const distX = (blockWidth / 2) - 32;
+                      const chimneyBaseY = (roofY - roofPeakHeight) + (distX / (blockWidth / 2 + 4)) * roofPeakHeight;
+                      return (
+                        <g key={block.id}>
+                          <polygon
+                            points={`
+                              ${bx - 4},${roofY}
+                              ${bx + blockWidth / 2},${roofY - roofPeakHeight}
+                              ${bx + blockWidth + 4},${roofY}
+                            `}
+                            fill="url(#roofGrad)"
+                            stroke="#64748b"
+                            strokeWidth="1.25"
+                            strokeLinejoin="round"
+                          />
+                          <line
+                            x1={bx + blockWidth / 2}
+                            y1={roofY - roofPeakHeight}
+                            x2={bx + blockWidth / 2}
+                            y2={roofY}
+                            stroke="#94a3b8"
+                            strokeWidth="0.75"
+                            strokeDasharray="3,3"
+                          />
+                          {/* Parapets */}
+                          <rect x={bx - 4} y={roofY - 5} width={4} height={5} fill="#64748b" rx="0.5" />
+                          <rect x={bx + blockWidth} y={roofY - 5} width={4} height={5} fill="#64748b" rx="0.5" />
+                          {/* Chimney */}
+                          <rect
+                            x={bx + chimneyXLocal}
+                            y={chimneyBaseY - 16}
+                            width={10}
+                            height={16}
+                            fill="#cbd5e1"
+                            stroke="#64748b"
+                            strokeWidth="0.75"
+                          />
+                          <rect
+                            x={bx + chimneyXLocal - 2}
+                            y={chimneyBaseY - 19}
+                            width={14}
+                            height={3}
+                            fill="#475569"
+                          />
+                          {/* Block label below roof peak */}
+                          <text
+                            x={bx + blockWidth / 2}
+                            y={roofY - roofPeakHeight - 6}
+                            textAnchor="middle"
+                            fontSize="8"
+                            fontWeight="bold"
+                            fill="#475569"
+                            fontFamily="Outfit, Inter"
+                          >
+                            {block.name}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                );
+              }
+              
+              // Single block / no blocks — original full-width roof
+              return (
+                <g>
+                  <polygon
+                    points={`
+                      ${buildingLeft - 4},${roofY}
+                      ${buildingLeft + buildingWidth / 2},${roofY - 45}
+                      ${buildingLeft + buildingWidth + 4},${roofY}
+                    `}
+                    fill="url(#roofGrad)"
+                    stroke="#64748b"
+                    strokeWidth="1.25"
+                    strokeLinejoin="round"
+                  />
+                  <line
+                    x1={buildingLeft + buildingWidth / 2}
+                    y1={roofY - 45}
+                    x2={buildingLeft + buildingWidth / 2}
+                    y2={roofY}
+                    stroke="#94a3b8"
+                    strokeWidth="0.75"
+                    strokeDasharray="3,3"
+                  />
+                  <rect x={buildingLeft - 4} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
+                  <rect x={buildingLeft + buildingWidth - 1} y={roofY - 6} width={5} height={6} fill="#64748b" rx="0.5" />
+                  {(() => {
+                    const chimneyX = buildingLeft + buildingWidth - 85;
+                    const distFromCenter = buildingWidth / 2 - 85;
+                    const chimneyBaseY = (roofY - 45) + (distFromCenter / (buildingWidth / 2 + 4)) * 45;
+                    return (
+                      <g>
+                        <rect
+                          x={chimneyX}
+                          y={chimneyBaseY - 22}
+                          width={14}
+                          height={22}
+                          fill="#cbd5e1"
+                          stroke="#64748b"
+                          strokeWidth="0.75"
+                        />
+                        <rect
+                          x={chimneyX - 2}
+                          y={chimneyBaseY - 25}
+                          width={18}
+                          height={3}
+                          fill="#475569"
+                        />
+                      </g>
+                    );
+                  })()}
+                </g>
+              );
+            })()}
             
             {/* 2. BUILDING FLOORS */}
             {floors.length === 0 ? (

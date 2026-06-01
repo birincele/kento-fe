@@ -53,6 +53,7 @@ export interface Floor {
   isDuplex?: boolean;
   duplexType?: 'upper' | 'lower';
   duplexPartnerFloorId?: string;
+  isSharedBasement?: boolean; // Çok bloklu yapıda tüm blokları kapsayan ortak bodrum (otopark, sığınak vb.)
 }
 
 export interface ZoningInfo {

@@ -325,11 +325,12 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
               const isRoofFloor = isTop && (floor.elements.some(el => el.type === 'penthouse') || floor.name.toLowerCase().includes('çatı') || (floor.isDuplex && floor.duplexType === 'upper'));
               const roofApexHeight = 1.6 * scale;
               const floorTotalGross = floor.elements.reduce((sum, el) => sum + el.grossM2, 0);
+              const isSharedBasement = !!floor.isSharedBasement && numBlocks > 1;
 
               return (
                 <g key={floor.id}>
                   {/* Floor Outer structures */}
-                  {floor.isBasement || floor.level < 0 || numBlocks <= 1 ? (
+                  {floor.isBasement || floor.level < 0 || numBlocks <= 1 || isSharedBasement ? (
                     isRoofFloor ? (
                       <g>
                         <polygon
@@ -378,6 +379,47 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                             </g>
                           );
                         })()}
+                      </g>
+                    ) : isSharedBasement ? (
+                      /* Ortak Bodrum — tam genişlikte, belirgin görünüm */
+                      <g>
+                        <defs>
+                          <pattern id={`pdf-hatch-${floor.id}`} patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+                            <line x1="0" y1="0" x2="0" y2="8" stroke="#b45309" strokeWidth="1.0" opacity="0.6" />
+                          </pattern>
+                        </defs>
+                        {/* Hatch fill */}
+                        <rect
+                          x={buildingLeft}
+                          y={y}
+                          width={buildingWidth}
+                          height={fHeight}
+                          fill={`url(#pdf-hatch-${floor.id})`}
+                          stroke="#d97706"
+                          strokeWidth="2"
+                          strokeDasharray="5,3"
+                        />
+                        {/* Amber base tint */}
+                        <rect
+                          x={buildingLeft}
+                          y={y}
+                          width={buildingWidth}
+                          height={fHeight}
+                          fill="rgba(245, 158, 11, 0.16)"
+                        />
+                        {/* Floor name label centered in shared area */}
+                        <foreignObject
+                          x={buildingLeft}
+                          y={y}
+                          width={buildingWidth}
+                          height={fHeight}
+                        >
+                          <div className="w-full h-full flex items-center justify-center">
+                            <span className="text-[8px] font-black uppercase tracking-widest text-amber-900 bg-amber-50/95 px-3 py-0.5 rounded border border-amber-300 select-none shadow-sm">
+                              {floor.name}
+                            </span>
+                          </div>
+                        </foreignObject>
                       </g>
                     ) : (
                       <rect
@@ -466,7 +508,7 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                     const isCommon = COMMON_AREA_TYPES.has(el.type) || el.ownerId === 'common' || owner?.type === 'common';
                     
                     const ownerColor = owner?.color || '#cbd5e1';
-                    const softBg = getSoftRgba(ownerColor, 0.12);
+                    const softBg = getSoftRgba(ownerColor, 0.22); // Increased opacity for richer colors
                     const label = getElementLabel(el.type);
                     const Icon = getElementIcon(el.type);
                     
@@ -475,6 +517,37 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                       ? (numBlocks > 1 ? `url(#roof-clip-${elBlockId})` : 'url(#roof-clip)')
                       : undefined;
 
+                    // Richer visual styling for PDF common areas
+                    let commonFill = '#f8fafc';
+                    let commonStroke = '#cbd5e1';
+                    let strokeWidth = '0.75';
+
+                    if (isCommon) {
+                      strokeWidth = '1.25';
+                      if (el.type === 'parking') {
+                        commonFill = '#e2e8f0'; // slate-200
+                        commonStroke = '#64748b'; // slate-500
+                      } else if (el.type === 'stairs' || el.type === 'elevator') {
+                        commonFill = '#e4e4e7'; // zinc-200
+                        commonStroke = '#71717a'; // zinc-500
+                      } else if (el.type === 'shelter') {
+                        commonFill = '#e7e5e4'; // stone-200
+                        commonStroke = '#78716c'; // stone-500
+                      } else if (el.type === 'technical') {
+                        commonFill = '#f4f4f5'; // zinc-100
+                        commonStroke = '#a1a1aa'; // zinc-400
+                      } else if (el.type === 'common') {
+                        commonFill = '#ede9fe'; // violet-100
+                        commonStroke = '#8b5cf6'; // violet-500
+                      } else if (el.type === 'terrace') {
+                        commonFill = '#f0f9ff'; // sky-50
+                        commonStroke = '#0284c7'; // sky-500
+                      } else if (el.type === 'balcony') {
+                        commonFill = '#fff7ed'; // orange-50
+                        commonStroke = '#f97316'; // orange-500
+                      }
+                    }
+
                     return (
                       <g key={el.id} clipPath={clipPathId}>
                         <rect
@@ -482,9 +555,9 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                           y={coords.y + 0.5}
                           width={Math.max(coords.width - 1, 0)}
                           height={Math.max(coords.height - 1, 0)}
-                          fill={isCommon ? '#f1f5f9' : softBg}
-                          stroke={isCommon ? '#cbd5e1' : ownerColor}
-                          strokeWidth={isCommon ? '0.75' : '1.5'}
+                          fill={isCommon ? commonFill : softBg}
+                          stroke={isCommon ? commonStroke : ownerColor}
+                          strokeWidth={isCommon ? strokeWidth : '1.5'}
                         />
 
                         {!isCommon && (
@@ -514,8 +587,11 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                               </div>
                             )}
                             {isCommon ? (
-                              <div className="flex-1 flex items-center justify-center py-0.5">
-                                <Icon className="w-3.5 h-3.5 text-slate-500 stroke-[1.75]" />
+                              <div className="flex-1 flex flex-col items-center justify-center py-0.5 gap-0.5 w-full">
+                                <Icon className="w-3.5 h-3.5 text-slate-700 stroke-[1.75] shrink-0" />
+                                <span className="font-bold text-slate-800 text-[6.5px] truncate w-full text-center">
+                                  {el.name}
+                                </span>
                               </div>
                             ) : (
                               <>

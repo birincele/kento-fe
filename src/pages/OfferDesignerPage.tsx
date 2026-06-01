@@ -318,62 +318,7 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
           {/* Mode Selector Tab */}
           <ModeSelector />
 
-          {/* Live Manual Share Ratio Overrider Card */}
-          <div className="bg-brand-gold-50/50 border border-brand-gold-200 rounded-2xl p-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Award className="w-5 h-5 text-brand-gold-600 shrink-0 mt-0.5" />
-              <div>
-                <h4 className="text-xs font-bold text-brand-navy-950 font-display uppercase tracking-wider">
-                  Alternatif Paylaşım Oranlarını Özelleştir
-                </h4>
-                <p className="text-[10px] text-brand-navy-600 mt-0.5">
-                  Seçili {activeOffer.name} alternatifi için hedeflenen sözleşme oranlarını buradan manuel olarak güncelleyebilirsiniz.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 shrink-0 text-xs w-full md:w-auto">
-              <div className="flex items-center gap-2 flex-1 md:flex-none">
-                <span className="font-medium text-brand-navy-500">Müt. %:</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={activeOffer.contractorSharePercent}
-                  onChange={(e) => updateOffer({
-                    ...activeOffer,
-                    contractorSharePercent: Number(e.target.value) || 0,
-                    landOwnerSharePercent: 100 - (Number(e.target.value) || 0)
-                  })}
-                  className="w-14 text-center text-xs border border-brand-sand-200 rounded-lg p-1 bg-white font-bold"
-                />
-              </div>
-              <div className="flex items-center gap-2 flex-1 md:flex-none">
-                <span className="font-medium text-brand-navy-500">Arsa Sahibi %:</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={activeOffer.landOwnerSharePercent}
-                  onChange={(e) => updateOffer({
-                    ...activeOffer,
-                    landOwnerSharePercent: Number(e.target.value) || 0,
-                    contractorSharePercent: 100 - (Number(e.target.value) || 0)
-                  })}
-                  className="w-14 text-center text-xs border border-brand-sand-200 rounded-lg p-1 bg-white font-bold"
-                />
-              </div>
-              {project.offers.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => deleteOffer(activeOffer.id)}
-                  className="p-1.5 text-brand-navy-450 hover:text-red-500 rounded-lg hover:bg-red-50"
-                  title="Seçili Alternatifi Sil"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
+
 
           {/* HORIZONTAL TOP CARDS: Templates & Stakeholders */}
           <div className="space-y-6 mb-6">
@@ -420,8 +365,9 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
                     Şematik Kesit
                   </button>
                   <button
-                    onClick={() => setActiveTab('facade')}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all bg-brand-navy-950 text-white shadow"
+                    onClick={() => alert('Bu alan geliştiriliyor')}
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-brand-navy-300 hover:text-brand-navy-400 cursor-not-allowed"
+                    title="Bu alan geliştiriliyor"
                   >
                     <ImageIcon className="w-4 h-4" />
                     Cephe Önizleme
@@ -435,7 +381,7 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
             </div>
           ) : (
             /* ── ŞEMATİK KESİT: 3 kolonlu yerleşim ── */
-            <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr_280px] gap-4 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr_220px] gap-4 items-start">
 
               {/* COLUMN 1: LEFT PANEL (Sol Panel) */}
               <div className="order-2 lg:order-1">
@@ -455,8 +401,9 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
                       Şematik Kesit
                     </button>
                     <button
-                      onClick={() => setActiveTab('facade')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-brand-navy-500 hover:text-brand-navy-900 hover:bg-brand-sand-50"
+                      onClick={() => alert('Bu alan geliştiriliyor')}
+                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-brand-navy-300 hover:text-brand-navy-400 cursor-not-allowed"
+                      title="Bu alan geliştiriliyor"
                     >
                       <ImageIcon className="w-4 h-4" />
                       Cephe Önizleme

@@ -73,16 +73,14 @@ export const BuildingElementVisual: React.FC<BuildingElementVisualProps> = ({
       }}
     >
       {/* Top Row: Icon, Name, Rights Holder Badge */}
-      <div className="flex justify-between items-start gap-0.5">
-        <div className="flex items-center gap-0.5 min-w-0 w-full justify-center">
-          <Icon className={`w-3 h-3 text-brand-navy-600 shrink-0 opacity-80 stroke-[1.75] ${isCommonArea ? 'w-4 h-4 mx-auto' : ''}`} />
-          {!isCommonArea && (
-            <span
-              className="text-[8.5px] font-bold text-brand-navy-950 leading-none tracking-tight truncate"
-            >
-              {element.name}
-            </span>
-          )}
+      <div className="flex justify-between items-start gap-0.5 w-full">
+        <div className="flex items-center gap-1 min-w-0 w-full justify-start pl-0.5">
+          <Icon className="w-3.5 h-3.5 text-brand-navy-600 shrink-0 opacity-80 stroke-[1.75]" />
+          <span
+            className="text-[8.5px] font-bold text-brand-navy-950 leading-none tracking-tight truncate flex-1 text-left"
+          >
+            {element.name}
+          </span>
         </div>
         {!isCommonArea && owner && (
           <div
