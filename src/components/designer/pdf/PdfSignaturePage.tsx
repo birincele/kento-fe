@@ -6,9 +6,10 @@ import { AlertTriangle, FileText } from 'lucide-react';
 
 interface PdfSignaturePageProps {
   project: Project;
+  pageNumber: number;
 }
 
-export const PdfSignaturePage: React.FC<PdfSignaturePageProps> = ({ project }) => {
+export const PdfSignaturePage: React.FC<PdfSignaturePageProps> = ({ project, pageNumber }) => {
   return (
     <div className="pdf-page flex flex-col justify-between bg-white text-slate-900 select-text p-[16mm] min-h-[297mm] w-[210mm] box-border">
       <PdfHeader project={project} title="Notlar ve İmza Alanı" />
@@ -82,7 +83,7 @@ export const PdfSignaturePage: React.FC<PdfSignaturePageProps> = ({ project }) =
         </div>
       </div>
 
-      <PdfFooter pageNumber={6} />
+      <PdfFooter pageNumber={pageNumber} />
     </div>
   );
 };

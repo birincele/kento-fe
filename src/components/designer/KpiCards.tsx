@@ -98,20 +98,20 @@ export const KpiCards: React.FC = () => {
         <p className="text-[9px] text-brand-navy-400/80 mt-0.5 truncate select-none">Bağımsız ve ortak alanlar</p>
       </div>
 
-      {/* 6. Teklif Oranı */}
+      {/* 6. Güncel Dağılım Oranı */}
       <div className="bg-white p-3 rounded-2xl border border-brand-sand-200/50 shadow-[0_1px_3px_rgba(15,23,42,0.015)] hover:shadow-premium hover:border-brand-sand-200 transition-all duration-300 ease-out hover:-translate-y-0.5">
         <div className="flex justify-between items-center mb-1.5">
-          <span className="text-[9px] font-bold text-brand-navy-450 uppercase tracking-widest select-none">Teklif Oranı</span>
+          <span className="text-[9px] font-bold text-brand-navy-450 uppercase tracking-widest select-none">Müt. / Arsa S. Payı</span>
           <div className="w-6 h-6 flex items-center justify-center bg-purple-50/30 rounded-lg text-purple-600/90 shrink-0">
             <Percent className="w-3.5 h-3.5" />
           </div>
         </div>
         <div className="flex items-baseline">
           <span className="text-[13px] md:text-[14px] font-bold font-display text-brand-navy-950 truncate">
-            {activeOffer ? `%${activeOffer.contractorSharePercent} / %${activeOffer.landOwnerSharePercent}` : '-'}
+            %{actualShares.contractorShare} / %{actualShares.landownerShare}
           </span>
         </div>
-        <p className="text-[9px] text-brand-navy-400/80 mt-0.5 truncate select-none">Teklif hedef paylaşımı</p>
+        <p className="text-[9px] text-brand-navy-400/80 mt-0.5 truncate select-none">Güncel pay dağılımı</p>
       </div>
     </div>
   );

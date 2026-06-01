@@ -17,7 +17,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ isOpen, onClos
   const { project } = useOfferDesignerStore();
   const [currentPage, setCurrentPage] = useState<number>(1);
   const totalPages = 6;
-
+  
   if (!isOpen || !project) return null;
 
   const handlePrint = () => {
@@ -37,7 +37,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ isOpen, onClos
       case 5:
         return <PdfWrittenSharePage project={project} />;
       case 6:
-        return <PdfSignaturePage project={project} />;
+        return <PdfSignaturePage project={project} pageNumber={6} />;
       default:
         return <PdfCoverPage project={project} />;
     }
@@ -119,7 +119,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ isOpen, onClos
         <PdfAreaTablePage project={project} />
         <PdfRightsHolderSummaryPage project={project} />
         <PdfWrittenSharePage project={project} />
-        <PdfSignaturePage project={project} />
+        <PdfSignaturePage project={project} pageNumber={6} />
       </div>
     </>
   );

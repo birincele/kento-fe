@@ -23,49 +23,24 @@ const PRESET_COLORS = [
 ];
 
 export const OwnerPanel: React.FC = () => {
-  const { project, addOwner, updateOwner, deleteOwner } = useOfferDesignerStore();
-  const [isAdding, setIsAdding] = useState(false);
+  const { project, updateOwner } = useOfferDesignerStore();
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  // New Owner Form state
-  const [newName, setNewName] = useState('');
-  const [newType, setNewType] = useState<OwnerType>('landowner');
-  const [newColor, setNewColor] = useState(PRESET_COLORS[1]);
-
   // Edit Owner state
-  const [editName, setEditName] = useState('');
-  const [editType, setEditType] = useState<OwnerType>('landowner');
   const [editColor, setEditColor] = useState('');
 
   if (!project) return null;
 
   const summaries = calculateOwnerSummaries(project.owners, project.floors);
 
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim()) return;
-    addOwner({
-      name: newName,
-      type: newType,
-      color: newColor,
-    });
-    setNewName('');
-    setIsAdding(false);
-  };
-
   const startEdit = (owner: Owner) => {
     setEditingId(owner.id);
-    setEditName(owner.name);
-    setEditType(owner.type);
     setEditColor(owner.color);
   };
 
-  const saveEdit = (id: string) => {
-    if (!editName.trim()) return;
+  const saveEdit = (owner: Owner) => {
     updateOwner({
-      id,
-      name: editName,
-      type: editType,
+      ...owner,
       color: editColor,
     });
     setEditingId(null);
@@ -77,76 +52,10 @@ export const OwnerPanel: React.FC = () => {
         <h3 className="text-xs font-bold font-display text-brand-navy-950 uppercase tracking-wider">
           Hak Sahipleri & Pay Dağılımı
         </h3>
-        <button
-          onClick={() => setIsAdding(!isAdding)}
-          className="p-1 bg-brand-navy-50 text-brand-navy-800 rounded-lg hover:bg-brand-navy-100 transition-colors"
-          title="Hak Sahibi Ekle"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
+        <span className="text-[10px] text-brand-navy-500 italic">
+          (Sadece renk değiştirebilirsiniz)
+        </span>
       </div>
-
-      {/* Add Owner Form */}
-      {isAdding && (
-        <form onSubmit={handleAdd} className="bg-brand-sand-50 p-3 rounded-xl border border-brand-sand-200 mb-3 space-y-2.5">
-          <div>
-            <label className="block text-[10px] font-bold text-brand-navy-800 uppercase mb-1">Ad Soyad / Unvan</label>
-            <input
-              type="text"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full text-xs border border-brand-sand-200 rounded-lg p-1.5 bg-white text-brand-navy-950 focus:outline-none focus:border-brand-navy-500"
-              placeholder="Örn: Mehmet Özkan"
-              required
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[10px] font-bold text-brand-navy-800 uppercase mb-1">Tip</label>
-              <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value as OwnerType)}
-                className="w-full text-xs border border-brand-sand-200 rounded-lg p-1.5 bg-white text-brand-navy-950 focus:outline-none"
-              >
-                <option value="landowner">Arsa Sahibi</option>
-                <option value="contractor">Müteahhit</option>
-                <option value="common">Ortak Alan</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-brand-navy-800 uppercase mb-1">Renk Seçin</label>
-              <div className="flex flex-wrap gap-1 mt-0.5">
-                {PRESET_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setNewColor(c)}
-                    className={`w-4 h-4 rounded-full border transition-all ${
-                      newColor === c ? 'border-brand-navy-950 scale-125' : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setIsAdding(false)}
-              className="text-[10px] font-bold text-brand-navy-500 hover:text-brand-navy-800 px-2 py-1"
-            >
-              İptal
-            </button>
-            <button
-              type="submit"
-              className="bg-brand-navy-800 hover:bg-brand-navy-950 text-white text-[10px] font-bold px-3 py-1 rounded-md"
-            >
-              Ekle
-            </button>
-          </div>
-        </form>
-      )}
 
       {/* Owners List */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -165,23 +74,6 @@ export const OwnerPanel: React.FC = () => {
             >
               {isEditing ? (
                 <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      className="flex-1 text-xs border border-brand-sand-200 rounded-lg p-1 bg-white text-brand-navy-950 focus:outline-none"
-                    />
-                    <select
-                      value={editType}
-                      onChange={(e) => setEditType(e.target.value as OwnerType)}
-                      className="text-xs border border-brand-sand-200 rounded-lg p-1 bg-white text-brand-navy-950 focus:outline-none"
-                    >
-                      <option value="landowner">Arsa Sahibi</option>
-                      <option value="contractor">Müteahhit</option>
-                      <option value="common">Ortak Alan</option>
-                    </select>
-                  </div>
                   <div className="flex justify-between items-center">
                     <div className="flex gap-1">
                       {PRESET_COLORS.map((c) => (
@@ -204,7 +96,7 @@ export const OwnerPanel: React.FC = () => {
                         <X className="w-3.5 h-3.5" />
                       </button>
                       <button
-                        onClick={() => saveEdit(owner.id)}
+                        onClick={() => saveEdit(owner)}
                         className="p-1 hover:bg-green-50 text-green-600 rounded"
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -238,35 +130,79 @@ export const OwnerPanel: React.FC = () => {
                       >
                         <Edit2 className="w-3 h-3" />
                       </button>
-                      {/* Show delete only if not the last landowner/contractor and not the common area */}
-                      {owner.type !== 'common' && (
-                        <button
-                          onClick={() => deleteOwner(owner.id)}
-                          className="p-1 text-brand-navy-400 hover:text-red-500 rounded transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      )}
                     </div>
                   </div>
 
                   {/* Summary Metrics */}
-                  <div className="grid grid-cols-3 gap-1 mt-2 pt-1.5 border-t border-brand-sand-200/50 text-[10px] text-brand-navy-600">
-                    <div>
-                      <span className="text-brand-navy-400 block text-[8px] uppercase">Brüt</span>
-                      <span className="font-bold">{summary?.totalGrossM2 || 0} m²</span>
+                  {/* Summary Metrics */}
+                  {owner.type === 'landowner' ? (
+                    <div className="flex flex-col gap-1.5 mt-2 pt-1.5 border-t border-brand-sand-200/50 text-[10px] text-brand-navy-600">
+                      {(() => {
+                        const ls = project.landownerShares?.find(s => s.id === owner.id);
+                        const oldShare = ls?.oldSharePercent || 0;
+                        const newShare = summary?.calculatedSharePercent || 0;
+                        const diffShare = newShare - oldShare;
+                        
+                        const oldGross = ls?.oldGrossM2 || 0;
+                        const newGross = summary?.totalGrossM2 || 0;
+                        const diffGross = newGross - oldGross;
+
+                        return (
+                          <>
+                            <div className="grid grid-cols-3 gap-1">
+                              <div>
+                                <span className="text-brand-navy-400 block text-[8px] uppercase">Eski Pay</span>
+                                <span className="font-bold">%{oldShare.toFixed(2)}</span>
+                              </div>
+                              <div>
+                                <span className="text-brand-navy-400 block text-[8px] uppercase">Yeni Pay</span>
+                                <span className="font-bold text-brand-navy-800">%{newShare.toFixed(2)}</span>
+                              </div>
+                              <div>
+                                <span className="text-brand-navy-400 block text-[8px] uppercase">Fark</span>
+                                <span className={`font-bold ${diffShare > 0 ? 'text-green-600' : diffShare < 0 ? 'text-red-500' : ''}`}>
+                                  {diffShare > 0 ? '+%' : diffShare < 0 ? '-%' : '%'}{Math.abs(diffShare).toFixed(2)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1">
+                              <div>
+                                <span className="text-brand-navy-400 block text-[8px] uppercase">Eski Brüt</span>
+                                <span className="font-bold">{oldGross.toFixed(2)} m²</span>
+                              </div>
+                              <div>
+                                <span className="text-brand-navy-400 block text-[8px] uppercase">Yeni Brüt</span>
+                                <span className="font-bold text-brand-navy-800">{newGross.toFixed(2)} m²</span>
+                              </div>
+                              <div>
+                                <span className="text-brand-navy-400 block text-[8px] uppercase">Fark</span>
+                                <span className={`font-bold ${diffGross > 0 ? 'text-green-600' : diffGross < 0 ? 'text-red-500' : ''}`}>
+                                  {diffGross > 0 ? '+' : diffGross < 0 ? '-' : ''}{Math.abs(diffGross).toFixed(2)} m²
+                                </span>
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
-                    <div>
-                      <span className="text-brand-navy-400 block text-[8px] uppercase">Net</span>
-                      <span className="font-bold">{summary?.totalNetM2 || 0} m²</span>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-1 mt-2 pt-1.5 border-t border-brand-sand-200/50 text-[10px] text-brand-navy-600">
+                      <div>
+                        <span className="text-brand-navy-400 block text-[8px] uppercase">Brüt</span>
+                        <span className="font-bold">{summary?.totalGrossM2 || 0} m²</span>
+                      </div>
+                      <div>
+                        <span className="text-brand-navy-400 block text-[8px] uppercase">Net</span>
+                        <span className="font-bold">{summary?.totalNetM2 || 0} m²</span>
+                      </div>
+                      <div>
+                        <span className="text-brand-navy-400 block text-[8px] uppercase">Oran</span>
+                        <span className="font-bold text-brand-navy-800">
+                          {owner.type === 'common' ? 'Ortak' : `%${summary?.calculatedSharePercent || 0}`}
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-brand-navy-400 block text-[8px] uppercase">Oran</span>
-                      <span className="font-bold text-brand-navy-800">
-                        {owner.type === 'common' ? 'Ortak' : `%${summary?.calculatedSharePercent || 0}`}
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
             </div>

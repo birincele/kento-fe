@@ -104,8 +104,8 @@ export const calculateOfferShares = (owners: Owner[], floors: Floor[]) => {
   }
 
   return {
-    contractorShare: Number(((contractorGross / totalSaleable) * 100).toFixed(1)),
-    landownerShare: Number(((landownersGross / totalSaleable) * 100).toFixed(1)),
+    contractorShare: Number(((contractorGross / totalSaleable) * 100).toFixed(2)),
+    landownerShare: Number(((landownersGross / totalSaleable) * 100).toFixed(2)),
   };
 };
 

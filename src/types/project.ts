@@ -1,5 +1,13 @@
 export type OwnerType = 'contractor' | 'landowner' | 'common';
 
+export interface LandownerShare {
+  id: string;
+  name: string;
+  oldSharePercent: number;
+  oldGrossM2: number;
+  isActive: boolean;
+}
+
 export interface Owner {
   id: string;
   name: string;
@@ -119,4 +127,6 @@ export interface Project {
   facadeConfig?: FacadeConfig; // Optional facade config
   groundLine?: GroundLineConfig; // Optional ground line configuration
   blocks?: BlockConfig[]; // Optional list of blocks/towers
+  landownerShares?: LandownerShare[]; // New tab for managing landowners
+  showLandownerComparisonInReport?: boolean; // Global setting for report inclusion
 }

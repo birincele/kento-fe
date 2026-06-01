@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Project, Floor, BuildingElement, Owner, Offer, ElementType, ZoningInfo, FacadeConfig, GroundPoint } from '../types/project';
+import { Project, Floor, BuildingElement, Owner, Offer, ElementType, ZoningInfo, FacadeConfig, GroundPoint, LandownerShare } from '../types/project';
 import { projectService } from '../services/projectService';
 import { createDefaultElement, createBuildingElement } from '../utils/elementFactory';
 
@@ -97,6 +97,11 @@ interface OfferDesignerState {
   updateOwner: (owner: Owner) => void;
   deleteOwner: (id: string) => void;
   
+  // Landowner Share Actions
+  addLandownerShare: (share: Omit<LandownerShare, 'id'>) => void;
+  updateLandownerShare: (share: LandownerShare) => void;
+  deleteLandownerShare: (id: string) => void;
+  
   // Offer Actions
   addOffer: (offer: Omit<Offer, 'id'>) => void;
   updateOffer: (offer: Offer) => void;
@@ -114,6 +119,36 @@ interface OfferDesignerState {
 // Helper to generate IDs
 const generateId = () => Math.random().toString(36).substring(2, 9);
 
+const syncLandownersToOwners = (project: Project): Owner[] => {
+  const currentOwners = [...project.owners];
+  const systemOwners = currentOwners.filter((o) => o.type === 'contractor' || o.type === 'common');
+  const existingLandowners = currentOwners.filter((o) => o.type === 'landowner');
+
+  const syncedLandowners: Owner[] = [];
+  const shares = project.landownerShares || [];
+  
+  const colors = ['#f43f5e', '#ec4899', '#d946ef', '#8b5cf6', '#6366f1', '#3b82f6', '#0ea5e9', '#06b6d4', '#14b8a6', '#10b981', '#22c55e', '#84cc16', '#eab308', '#f59e0b', '#f97316'];
+
+  shares.forEach((share) => {
+    if (share.isActive) {
+      const exactExisting = existingLandowners.find((o) => o.id === share.id);
+      if (exactExisting) {
+        syncedLandowners.push({ ...exactExisting, name: share.name });
+      } else {
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+        syncedLandowners.push({
+          id: share.id,
+          name: share.name,
+          type: 'landowner',
+          color: randomColor,
+        });
+      }
+    }
+  });
+
+  return [...systemOwners, ...syncedLandowners];
+};
+
 export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
   project: null,
   loading: false,
@@ -129,9 +164,24 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
       const hasSavedState = localStorage.getItem(`kentiva_project_${id}`);
       
       // If first load (no saved localStorage state) and in freeform mode, start with empty floors
+      // Migrate existing landowners to landownerShares if missing
+      let initialLandownerShares = project.landownerShares;
+      if (!initialLandownerShares) {
+        initialLandownerShares = project.owners
+          .filter(o => o.type === 'landowner')
+          .map(o => ({
+            id: o.id,
+            name: o.name,
+            oldSharePercent: 0,
+            oldGrossM2: 0,
+            isActive: true,
+          }));
+      }
+
       const isFreeform = get().designMode === 'freeform';
       const initializedProject = {
         ...project,
+        landownerShares: initialLandownerShares,
         floors: normalizeFloorNamesAndHeights(hasSavedState ? project.floors : (isFreeform ? [] : project.floors))
       };
 
@@ -899,6 +949,59 @@ export const useOfferDesignerStore = create<OfferDesignerState>((set, get) => ({
           ...state.project,
           groundLine: { points },
         },
+      };
+    });
+  },
+
+  addLandownerShare: (share) => {
+    set((state) => {
+      if (!state.project) return {};
+      
+      const newShare: LandownerShare = {
+        ...share,
+        id: `ls_${generateId()}`,
+      };
+
+      const updatedShares = [...(state.project.landownerShares || []), newShare];
+      const updatedProject = { ...state.project, landownerShares: updatedShares };
+      
+      return {
+        project: {
+          ...updatedProject,
+          owners: syncLandownersToOwners(updatedProject)
+        }
+      };
+    });
+  },
+
+  updateLandownerShare: (updatedShare) => {
+    set((state) => {
+      if (!state.project) return {};
+
+      const updatedShares = (state.project.landownerShares || []).map((s) => (s.id === updatedShare.id ? updatedShare : s));
+      const updatedProject = { ...state.project, landownerShares: updatedShares };
+
+      return {
+        project: {
+          ...updatedProject,
+          owners: syncLandownersToOwners(updatedProject)
+        }
+      };
+    });
+  },
+
+  deleteLandownerShare: (id) => {
+    set((state) => {
+      if (!state.project) return {};
+
+      const updatedShares = (state.project.landownerShares || []).filter((s) => s.id !== id);
+      const updatedProject = { ...state.project, landownerShares: updatedShares };
+
+      return {
+        project: {
+          ...updatedProject,
+          owners: syncLandownersToOwners(updatedProject)
+        }
       };
     });
   },
