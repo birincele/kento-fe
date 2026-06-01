@@ -8,13 +8,13 @@ import { OwnerPanel } from '../components/designer/OwnerPanel';
 import { ElementPalette } from '../components/designer/ElementPalette';
 import { SelectedElementEditor } from '../components/designer/SelectedElementEditor';
 import { BuildingCanvas } from '../components/designer/BuildingCanvas';
-import { FacadeCanvas } from '../components/designer/FacadeCanvas';
+
 import { PdfPreviewModal } from '../components/designer/PdfPreviewModal';
 
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, useSensor, useSensors, PointerSensor } from '@dnd-kit/core';
 import { 
   ArrowLeft, FileText, RefreshCw, 
-  Plus, AlertCircle, Trash2, Award, LayoutGrid, Image as ImageIcon
+  Plus, AlertCircle, Trash2, Award, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 
 interface OfferDesignerPageProps {
@@ -54,7 +54,7 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
   const [isNewOfferAdding, setIsNewOfferAdding] = useState(false);
   const [newOfferName, setNewOfferName] = useState('');
   const [newOfferContractorShare, setNewOfferContractorShare] = useState(50);
-  const [activeTab, setActiveTab] = useState<'section' | 'facade'>('section');
+  const [isPaletteOpen, setIsPaletteOpen] = useState(true);
   const [activeDragType, setActiveDragType] = useState<string | null>(null);
   const [activeDragElementId, setActiveDragElementId] = useState<string | null>(null);
   const [activeDragFromFloorId, setActiveDragFromFloorId] = useState<string | null>(null);
@@ -323,27 +323,12 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
           {/* HORIZONTAL TOP CARDS: Templates & Stakeholders */}
           <div className="space-y-6 mb-6">
             {/* 1. Hazır Şablonlar */}
-            {designMode === 'template' ? (
+            {designMode === 'template' && (
               <div className="bg-white rounded-2xl border border-brand-sand-200 shadow-premium p-4">
                 <h3 className="text-xs font-bold font-display text-brand-navy-950 uppercase tracking-wider mb-3">
                   Hazır Şablonlar
                 </h3>
                 <TemplatePanel />
-              </div>
-            ) : (
-              <div className="bg-white rounded-2xl border border-brand-sand-200 shadow-premium p-4 text-center text-brand-navy-500">
-                <h3 className="text-xs font-bold font-display text-brand-navy-950 uppercase tracking-wider mb-2">
-                  Serbest Tasarım Aktif
-                </h3>
-                <p className="text-[10px] leading-relaxed">
-                  Şu an serbest tasarım modundasınız. Sağ taraftaki eleman paletinden dilediğiniz bağımsız bölümü sürükleyip katlara bırakarak binanızı tamamen özelleştirebilirsiniz.
-                  <button
-                    onClick={() => useOfferDesignerStore.setState({ designMode: 'template' })}
-                    className="ml-2 font-bold text-brand-navy-800 hover:underline"
-                  >
-                    Şablon seçimine geri dön
-                  </button>
-                </p>
               </div>
             )}
 
@@ -351,79 +336,65 @@ export const OfferDesignerPage: React.FC<OfferDesignerPageProps> = ({ onNavigate
             <OwnerPanel />
           </div>
 
-          {activeTab === 'facade' ? (
-            /* ── CEPHE ÖNİZLEME: FacadeCanvas kendi iç kolonlarını yönetiyor ── */
-            <div className="flex flex-col gap-4">
-              {/* Tabs */}
-              <div className="flex items-center justify-center">
-                <div className="bg-white border border-brand-sand-200 rounded-xl p-1 flex shadow-sm">
-                  <button
-                    onClick={() => setActiveTab('section')}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-brand-navy-500 hover:text-brand-navy-900 hover:bg-brand-sand-50"
-                  >
-                    <LayoutGrid className="w-4 h-4" />
-                    Şematik Kesit
-                  </button>
-                  <button
-                    onClick={() => alert('Bu alan geliştiriliyor')}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-brand-navy-300 hover:text-brand-navy-400 cursor-not-allowed"
-                    title="Bu alan geliştiriliyor"
-                  >
-                    <ImageIcon className="w-4 h-4" />
-                    Cephe Önizleme
-                  </button>
-                </div>
-              </div>
-              {/* Full-width facade card */}
-              <div className="bg-white rounded-2xl border border-brand-sand-200/50 shadow-[0_4px_20px_-2px_rgba(15,23,42,0.06)] p-5 min-h-[680px]">
-                <FacadeCanvas />
-              </div>
-            </div>
-          ) : (
-            /* ── ŞEMATİK KESİT: 3 kolonlu yerleşim ── */
-            <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr_220px] gap-4 items-start">
+          {/* ── ÜST PANEL: Yatay Kat / Eleman Editörü ── */}
+          <div className="bg-white rounded-2xl border border-brand-sand-200/50 shadow-[0_2px_8px_-1px_rgba(15,23,42,0.04)] px-4 py-3 overflow-x-auto mb-6">
+            <SelectedElementEditor isHorizontal />
+          </div>
 
-              {/* COLUMN 1: LEFT PANEL (Sol Panel) */}
-              <div className="order-2 lg:order-1">
-                <ElementPalette onAddElement={handleAddElement} />
-              </div>
+          {/* ── ALT ALAN: Collapsible Palet + Canvas ── */}
+          <div className="flex gap-4 items-start">
 
-              {/* COLUMN 2: MIDDLE AREA (Orta Alan — Pafta) */}
-              <div className="order-1 lg:order-2 flex flex-col gap-4">
-                {/* Centered Top Tab Navigation */}
-                <div className="flex items-center justify-center">
-                  <div className="bg-white border border-brand-sand-200 rounded-xl p-1 flex shadow-sm">
+            {/* SOL: Collapsible Element Palette */}
+            <div className={`flex flex-col shrink-0 transition-all duration-200 ${
+              isPaletteOpen ? 'w-[200px]' : 'w-9'
+            }`}>
+
+              {isPaletteOpen ? (
+                /* Palet açık: kart içinde başlık + kapat butonu + içerik */
+                <div className="bg-white rounded-2xl border border-brand-sand-200/50 shadow-[0_1px_4px_rgba(15,23,42,0.025)] overflow-hidden">
+                  {/* Kart başlığı + kapat butonu — tek satır */}
+                  <div className="flex items-center justify-between px-3 py-2 border-b border-brand-sand-200/50">
+                    <span className="text-[10px] font-bold text-brand-navy-950 uppercase tracking-wider select-none">
+                      Bina Elemanları
+                    </span>
                     <button
-                      onClick={() => setActiveTab('section')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all bg-brand-navy-950 text-white shadow"
+                      onClick={() => setIsPaletteOpen(false)}
+                      className="p-1 text-brand-navy-400 hover:text-brand-navy-950 hover:bg-brand-sand-50 rounded-lg transition-colors"
+                      title="Paleti Kapat"
                     >
-                      <LayoutGrid className="w-4 h-4" />
-                      Şematik Kesit
-                    </button>
-                    <button
-                      onClick={() => alert('Bu alan geliştiriliyor')}
-                      className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all text-brand-navy-300 hover:text-brand-navy-400 cursor-not-allowed"
-                      title="Bu alan geliştiriliyor"
-                    >
-                      <ImageIcon className="w-4 h-4" />
-                      Cephe Önizleme
+                      <PanelLeftClose className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  <div className="p-3">
+                    <ElementPalette onAddElement={handleAddElement} />
+                  </div>
                 </div>
-
-                {/* Large Premium White Canvas Card (Pafta Hissi) */}
-                <div className="bg-white rounded-2xl border border-brand-sand-200/50 shadow-[0_4px_20px_-2px_rgba(15,23,42,0.06)] p-5 min-h-[720px] flex flex-col justify-start items-stretch overflow-hidden">
-                  <BuildingCanvas />
-                </div>
-              </div>
-
-              {/* COLUMN 3: RIGHT PANEL (Sağ Panel) */}
-              <div className="order-3 lg:order-3">
-                <SelectedElementEditor />
-              </div>
-
+              ) : (
+                /* Palet kapalı: dar dikey şerit */
+                <button
+                  onClick={() => setIsPaletteOpen(true)}
+                  className="flex flex-col items-center justify-start gap-2 w-full pt-3 pb-4 rounded-2xl border border-brand-sand-200/70 bg-white shadow-sm text-brand-navy-500 hover:text-brand-navy-950 hover:bg-brand-sand-50 transition-all"
+                  title="Paleti Aç"
+                >
+                  <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span
+                    className="text-[8.5px] font-bold uppercase tracking-widest"
+                    style={{ writingMode: 'vertical-rl', textOrientation: 'mixed', transform: 'rotate(180deg)' }}
+                  >
+                    Bina Elemanları
+                  </span>
+                </button>
+              )}
             </div>
-          )}
+
+            {/* SAĞ: Canvas — kalan alanın tamamını kaplar */}
+            <div className="flex-1 min-w-0">
+              <div className="bg-white rounded-2xl border border-brand-sand-200/50 shadow-[0_4px_20px_-2px_rgba(15,23,42,0.06)] p-5 min-h-[720px] flex flex-col justify-start items-stretch overflow-hidden">
+                <BuildingCanvas />
+              </div>
+            </div>
+
+          </div>
 
         </div>
 

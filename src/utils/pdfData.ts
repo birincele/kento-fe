@@ -98,7 +98,8 @@ export const getPdfAreaRows = (project: Project): PdfAreaRow[] => {
 };
 
 export const getRightsHolderSummaryRows = (project: Project): PdfRightsHolderSummaryRow[] => {
-  const summaries = calculateOwnerSummaries(project.owners, project.floors);
+  const summaries = calculateOwnerSummaries(project.owners, project.floors)
+    .filter((s) => s.type !== 'common');
   
   return summaries.map((s) => {
     // Collect list of sections this owner received

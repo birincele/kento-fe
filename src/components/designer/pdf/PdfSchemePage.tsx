@@ -55,23 +55,25 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
     topKots[f.id] = currentTop;
     bottomKots[f.id] = currentTop - (f.heightMeter ?? 3.2);
     currentTop = bottomKots[f.id];
-  });  // SVG dimensions
-  const svgWidth = 580;
-  const svgHeight = 380;
-  const buildingLeft = 80;
-  const buildingWidth = 380;
+  });  // SVG dimensions — dynamic, grows with building height
+  const SCALE = 22;              // px per meter, fixed for legibility (mirrors BuildingCanvas)
+  const buildingLeft = 70;
+  const buildingWidth = 420;
+  const rightMargin = 110;       // space for floor labels on right side
+  const svgWidth = buildingLeft + buildingWidth + rightMargin; // = 600
 
-  const buildingTopY = 80;
-  const buildingBottomY = 320;
-  const availableHeight = buildingBottomY - buildingTopY;
+  const roofDrawHeight = 52;     // px for roof triangle above top floor
+  const topPadding = 12;
+  const bottomPadding = 42;
 
-  // Calculate dynamic scale factor (pixels per meter)
-  const totalHeightMeters = project.floors.reduce((sum, f) => sum + (f.heightMeter ?? 3.0), 0);
-  const scale = totalHeightMeters > 0 ? availableHeight / totalHeightMeters : 1;
-
-  // Determine ground line position
+  const totalAboveGroundPx = aboveGroundFloors.reduce((s, f) => s + (f.heightMeter ?? 3.0) * SCALE, 0);
   const totalBasementHeightMeters = basementFloors.reduce((sum, f) => sum + (f.heightMeter ?? 3.2), 0);
-  const groundY = buildingBottomY - totalBasementHeightMeters * scale;
+  const totalBasementPx = totalBasementHeightMeters * SCALE;
+
+  const buildingTopY = topPadding + roofDrawHeight;   // top of above-ground floors in SVG coords
+  const groundY = buildingTopY + totalAboveGroundPx;  // y=0.00 ground level
+  const svgHeight = groundY + totalBasementPx + bottomPadding;
+  const scale = SCALE; // alias used throughout existing rendering code
 
   const defaultPoints = [
     { id: 'gp-start', xPercent: 0, yOffsetMeter: 0 },
@@ -89,13 +91,12 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
   const roofApexHeight = 1.6 * scale;
 
   const frameY = hasRoofElements ? roofY + roofFHeight : buildingTopY;
-  const frameHeight = hasRoofElements ? availableHeight - (roofY + roofFHeight - buildingTopY) : availableHeight;
 
   const activeBlocks = project.blocks && project.blocks.length > 1 ? project.blocks : [];
   const numBlocks = activeBlocks.length;
   const blockWidth = numBlocks > 1 ? (buildingWidth - (numBlocks - 1) * 40) / numBlocks : buildingWidth;
 
-  const elCoords = computeElementCoords(project, buildingLeft, buildingWidth, groundY, scale, 45, 40);
+  const elCoords = computeElementCoords(project, buildingLeft, buildingWidth, groundY, scale, 40, 40);
 
   return (
     <div className="pdf-page flex flex-col justify-between bg-white text-slate-900 select-text p-[16mm] min-h-[297mm] w-[210mm] box-border">
@@ -112,12 +113,12 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
         </div>
 
         {/* Big Building Section SVG */}
-        <div className="border border-slate-200 rounded-2xl bg-slate-50/30 p-4 flex justify-center items-center h-[420px] mb-4">
+        <div className="border border-slate-200 rounded-2xl bg-slate-50/30 p-3 mb-4 overflow-hidden">
           <svg
-            width={svgWidth}
-            height={svgHeight}
+            width="100%"
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="w-full h-full"
+            preserveAspectRatio="xMidYMin meet"
+            className="block"
           >
             <defs>
               {hasRoofElements && (
@@ -571,50 +572,97 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                           />
                         )}
 
-                        <foreignObject
-                          x={coords.x + 1}
-                          y={coords.y + 3}
-                          width={Math.max(coords.width - 2, 0)}
-                          height={Math.max(coords.height - 5, 0)}
-                        >
-                          <div className="w-full h-full flex flex-col justify-between items-center text-[7px] text-slate-800 p-0.5 select-none leading-none text-center relative">
-                            {!isCommon && owner && (
-                              <div
-                                className="absolute top-0 right-0 w-3 h-3 rounded-sm flex items-center justify-center text-[5.5px] font-bold text-white shadow-sm"
-                                style={{ backgroundColor: owner.color }}
-                              >
-                                {owner.name.charAt(0).toUpperCase()}
-                              </div>
-                            )}
-                            {isCommon ? (
-                              <div className="flex-1 flex flex-col items-center justify-center py-0.5 gap-0.5 w-full">
-                                <Icon className="w-3.5 h-3.5 text-slate-700 stroke-[1.75] shrink-0" />
-                                <span className="font-bold text-slate-800 text-[6.5px] truncate w-full text-center">
-                                  {el.name}
-                                </span>
-                              </div>
-                            ) : (
-                              <>
-                                <span className={`font-bold text-slate-900 truncate w-full ${owner ? 'pr-3.5' : ''}`}>
-                                  {el.name}
-                                </span>
-                                <span className="text-[6px] text-slate-500 truncate w-full">
-                                  {label}
-                                </span>
-                              </>
-                            )}
-                            <span className="font-semibold bg-white/80 px-1 py-0.5 rounded border border-slate-200/50 text-[6.5px] shrink-0">
-                              {el.grossM2} m²
-                            </span>
-                          </div>
-                        </foreignObject>
+                        {/* Native SVG text instead of foreignObject for robust PDF rendering */}
+                        {!isCommon && owner && (
+                          <g>
+                            <rect
+                              x={coords.x + coords.width - 14}
+                              y={coords.y + 4}
+                              width="10"
+                              height="10"
+                              rx="2"
+                              fill={owner.color}
+                            />
+                            <text
+                              x={coords.x + coords.width - 9}
+                              y={coords.y + 11.5}
+                              fontSize="6"
+                              fill="#ffffff"
+                              fontWeight="bold"
+                              textAnchor="middle"
+                            >
+                              {owner.name.charAt(0).toUpperCase()}
+                            </text>
+                          </g>
+                        )}
+                        
+                        {isCommon ? (
+                          <g>
+                            <text
+                              x={coords.x + coords.width / 2}
+                              y={coords.y + coords.height / 2 - 4}
+                              fontSize="7.5"
+                              fill="#334155"
+                              fontWeight="bold"
+                              textAnchor="middle"
+                            >
+                              {el.name}
+                            </text>
+                          </g>
+                        ) : (
+                          <g>
+                            <text
+                              x={coords.x + coords.width / 2}
+                              y={coords.y + 16}
+                              fontSize="8"
+                              fill="#0f172a"
+                              fontWeight="bold"
+                              textAnchor="middle"
+                            >
+                              {el.name}
+                            </text>
+                            <text
+                              x={coords.x + coords.width / 2}
+                              y={coords.y + 26}
+                              fontSize="6.5"
+                              fill="#64748b"
+                              textAnchor="middle"
+                            >
+                              {label}
+                            </text>
+                          </g>
+                        )}
+                        
+                        {/* Area Badge */}
+                        <g>
+                          <rect
+                            x={coords.x + coords.width / 2 - 16}
+                            y={coords.y + coords.height - 18}
+                            width="32"
+                            height="12"
+                            rx="2"
+                            fill="rgba(255, 255, 255, 0.85)"
+                            stroke="#e2e8f0"
+                            strokeWidth="0.5"
+                          />
+                          <text
+                            x={coords.x + coords.width / 2}
+                            y={coords.y + coords.height - 9.5}
+                            fontSize="6.5"
+                            fill="#1e293b"
+                            fontWeight="bold"
+                            textAnchor="middle"
+                          >
+                            {el.grossM2} m²
+                          </text>
+                        </g>
                       </g>
                     );
                   })}
 
                   {/* Left Side Floor Elevation Tag (Bottom Kot) */}
                   <text
-                    x={buildingLeft - 6}
+                    x={buildingLeft - 12}
                     y={y + fHeight + 2.5}
                     textAnchor="end"
                     className="text-[7px] font-bold fill-slate-500 font-display"
@@ -625,7 +673,7 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                   {/* Left Side Floor Elevation Tag (Top Kot for the top floor only) */}
                   {fIdx === 0 && (
                     <text
-                      x={buildingLeft - 6}
+                      x={buildingLeft - 12}
                       y={y + 2.5}
                       textAnchor="end"
                       className="text-[7px] font-bold fill-slate-500 font-display"
@@ -634,25 +682,40 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
                     </text>
                   )}
 
-                  {/* Right Side Floor Details */}
+                  {/* Right Side Floor Details — 4 compact lines */}
                   <text
                     x={buildingLeft + buildingWidth + 8}
-                    y={y + fHeight / 2 - 4}
-                    className="text-[8px] font-bold fill-slate-800 font-display"
+                    y={y + Math.min(fHeight / 2 - 9, fHeight - 26)}
+                    fontSize="8"
+                    fontWeight="bold"
+                    fill="#1e293b"
                   >
                     {floor.name}
                   </text>
                   <text
                     x={buildingLeft + buildingWidth + 8}
-                    y={y + fHeight / 2 + 3}
-                    className="text-[6px] font-semibold fill-slate-500 font-display"
+                    y={y + Math.min(fHeight / 2 - 1, fHeight - 18)}
+                    fontSize="6"
+                    fontWeight="600"
+                    fill="#64748b"
                   >
-                    {floor.isBasement ? 'Bodrum' : 'Normal'} Kat • H: {(floor.heightMeter ?? 3.0).toFixed(2)}m • Kot: {formatKot(bottomKot)}
+                    {floor.isBasement ? 'Bodrum' : 'Normal'} Kat • H: {(floor.heightMeter ?? 3.0).toFixed(2)}m
                   </text>
                   <text
                     x={buildingLeft + buildingWidth + 8}
-                    y={y + fHeight / 2 + 10}
-                    className="text-[6.5px] font-bold fill-slate-600 font-display"
+                    y={y + Math.min(fHeight / 2 + 6, fHeight - 11)}
+                    fontSize="6"
+                    fontWeight="600"
+                    fill="#64748b"
+                  >
+                    Kot: {formatKot(bottomKot)}m
+                  </text>
+                  <text
+                    x={buildingLeft + buildingWidth + 8}
+                    y={y + Math.min(fHeight / 2 + 13, fHeight - 4)}
+                    fontSize="6.5"
+                    fontWeight="bold"
+                    fill="#475569"
                   >
                     Toplam: {floorTotalGross} m²
                   </text>
@@ -735,14 +798,14 @@ export const PdfSchemePage: React.FC<PdfSchemePageProps> = ({ project }) => {
               {/* Subtle filled area below ground path in PDF */}
               <path
                 d={`
-                  M 20,320
+                  M 20,${groundY + totalBasementPx + 5}
                   L 20,${groundY - groundLinePoints[0].yOffsetMeter * scale}
                   ${groundLinePoints.map((p) => {
                     const x = 20 + (p.xPercent / 100) * (svgWidth - 40);
                     const y = groundY - p.yOffsetMeter * scale;
                     return `L ${x} ${y}`;
                   }).join(' ')}
-                  L ${svgWidth - 20},320
+                  L ${svgWidth - 20},${groundY + totalBasementPx + 5}
                   Z
                 `}
                 fill="#f8fafc"

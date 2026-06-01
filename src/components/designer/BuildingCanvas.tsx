@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useDroppable, useDraggable } from '@dnd-kit/core';
 import { useOfferDesignerStore } from '../../store/offerDesignerStore';
 import { Floor, BuildingElement, Owner } from '../../types/project';
@@ -421,7 +421,7 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
                 y={y}
                 width={blockWidth}
                 height={height}
-                isRoofFloor={false}
+                isRoofFloor={isRoofFloor}
                 level={floor.level}
                 isEmpty={blockElements.length === 0}
                 blockName={block.name}
@@ -436,7 +436,7 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
       <g transform={`translate(${buildingLeft - 18}, ${y + height})`} className="opacity-60 select-none">
         <polygon points="0,0 -4,-5 4,-5" fill="#475569" />
         <line x1="-8" y1="-5" x2="8" y2="-5" stroke="#475569" strokeWidth="0.75" />
-        <text x="12" y="-2" fontSize="7" fontWeight="bold" className="fill-brand-navy-950 font-display">
+        <text x="-12" y="-2" fontSize="7" fontWeight="bold" className="fill-brand-navy-950 font-display" textAnchor="end">
           {formatKot(bottomKot)}m
         </text>
       </g>
@@ -445,7 +445,7 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
         <g transform={`translate(${buildingLeft - 18}, ${y})`} className="opacity-60 select-none">
           <polygon points="0,0 -4,-5 4,-5" fill="#475569" />
           <line x1="-8" y1="-5" x2="8" y2="-5" stroke="#475569" strokeWidth="0.75" />
-          <text x="12" y="-2" fontSize="7" fontWeight="bold" className="fill-brand-navy-950 font-display">
+          <text x="-12" y="-2" fontSize="7" fontWeight="bold" className="fill-brand-navy-950 font-display" textAnchor="end">
             {formatKot(bottomKot + floor.heightMeter)}m
           </text>
         </g>
@@ -649,11 +649,28 @@ const FloorRow: React.FC<FloorRowProps> = ({ floor, y, width, height, bottomKot,
 export const BuildingCanvas: React.FC = () => {
   const { project, addFloor, addDuplexFloor, addElementToFloor, updateGroundLine, addBlock, removeBlock, updateBlockName } = useOfferDesignerStore();
   const [activeQuickAdd, setActiveQuickAdd] = useState<{ floorId: string; x: number; y: number; blockId?: string } | null>(null);
+
+  // Container measurement for responsive SVG sizing
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(900);
   
   // Zemin Kotu Customization States
   const [isEditingGroundLine, setIsEditingGroundLine] = useState(false);
   const [draggedPointId, setDraggedPointId] = useState<string | null>(null);
   const [hoveredPointId, setHoveredPointId] = useState<string | null>(null);
+
+  // Measure container to make SVG fill available width
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const obs = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setContainerWidth(Math.floor(entry.contentRect.width));
+      }
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   if (!project) return null;
 
@@ -661,8 +678,10 @@ export const BuildingCanvas: React.FC = () => {
   const topmostFloor = floors[0];
   const hasRoofElements = topmostFloor && (topmostFloor.elements.some(el => el.type === 'penthouse') || topmostFloor.name.toLowerCase().includes('çatı') || (topmostFloor.isDuplex && topmostFloor.duplexType === 'upper'));
 
-  const buildingWidth = 620;
+  // Dynamic dimensions — expand with available container width
   const buildingLeft = 95;
+  const RIGHT_MARGIN = 160; // space for floor labels (LABEL_WIDTH=145 + buffer)
+  const buildingWidth = Math.max(620, containerWidth - buildingLeft - RIGHT_MARGIN - 2);
   const floorHeight = 86; // Kept for empty placeholder layout sizing
   const roofHeight = 70;
   const SCALE = 25; // pixels per meter
@@ -705,7 +724,7 @@ export const BuildingCanvas: React.FC = () => {
   const canvasHeight = floors.length === 0
     ? roofHeight + 86 + 110
     : groundY + totalBasementHeight + 110;
-  const canvasWidth = 880;
+  const canvasWidth = buildingLeft + buildingWidth + RIGHT_MARGIN;
   
   const roofY = roofHeight;
 
@@ -796,7 +815,7 @@ export const BuildingCanvas: React.FC = () => {
   };
 
   return (
-    <div className="w-full flex flex-col items-center">
+    <div ref={containerRef} className="w-full flex flex-col items-center">
       {/* Canvas Header Toolbar */}
       <div className="w-full flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 border-b border-brand-sand-100 pb-3">
         <div>
@@ -908,7 +927,7 @@ export const BuildingCanvas: React.FC = () => {
       </div>
 
       {/* SVG Canvas Outer Container */}
-      <div className="w-full overflow-x-auto py-2 flex justify-center no-scrollbar scrollbar-none">
+      <div className="w-full py-2 overflow-x-auto">
         <div className="relative">
           <svg
             id="building-designer-svg"
@@ -1253,7 +1272,7 @@ export const BuildingCanvas: React.FC = () => {
                 return (
                   <text
                     key={`lbl-${p.id}`}
-                    x={idx === 0 ? buildingLeft - 8 : x}
+                    x={idx === 0 ? buildingLeft - 12 : x}
                     y={idx === 0 ? y - 5 : y - 8}
                     fontSize="7"
                     fontWeight="600"
