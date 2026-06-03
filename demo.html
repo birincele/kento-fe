@@ -1,0 +1,1437 @@
+<!doctype html>
+<html lang="tr" class="h-full bg-slate-900 text-slate-100">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏢</text></svg>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <title>Kentiva - Kentsel Dönüşüm Müteahhit Teklif Platformu (Demo)</title>
+    <meta name="description" content="Kentsel Dönüşüm projeleri için hazır bina şablonları seçin, bağımsız bölümleri düzenleyin, müteahhit ve arsa sahibi paylaşım oranlarını hesaplayıp anında PDF teklifi oluşturun." />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- React and ReactDOM CDNs -->
+    <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+
+    <!-- Babel for in-browser JSX compiling -->
+    <script src="https://unpkg.com/@babel/standalone@7.24.4/babel.min.js"></script>
+
+    <!-- Tailwind Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              brand: {
+                50: '#eef2ff',
+                100: '#e0e7ff',
+                200: '#c7d2fe',
+                300: '#a5b4fc',
+                400: '#818cf8',
+                500: '#6366f1',
+                600: '#4f46e5',
+                700: '#4338ca',
+                800: '#3730a3',
+                900: '#312e81',
+                950: '#1e1b4b',
+              },
+            },
+            fontFamily: {
+              sans: [
+                'Inter',
+                'Plus Jakarta Sans',
+                'system-ui',
+                '-apple-system',
+                'sans-serif'
+              ],
+            },
+          },
+        },
+      }
+    </script>
+
+    <style>
+      /* Scrollbar customizations */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(30, 41, 59, 0.5);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.3);
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(148, 163, 184, 0.5);
+      }
+
+      /* Print Stylesheet */
+      @media print {
+        .no-print,
+        nav,
+        aside,
+        button,
+        header,
+        footer,
+        .print\:hidden {
+          display: none !important;
+        }
+
+        html, body, #root, main {
+          background: white !important;
+          color: #0f172a !important;
+          height: auto !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          overflow: visible !important;
+        }
+
+        #print-offer-document {
+          display: block !important;
+          position: absolute !important;
+          left: 0 !important;
+          top: 0 !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 20px !important;
+          box-shadow: none !important;
+          border: none !important;
+          background: white !important;
+          color: #0f172a !important;
+        }
+
+        .text-white {
+          color: #0f172a !important;
+        }
+
+        * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="h-full antialiased font-sans bg-slate-900 text-slate-100">
+    <div id="root" class="h-full"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      // -----------------------------------------------------------------------------
+      // CORE LOGIC & UTILITIES
+      // -----------------------------------------------------------------------------
+      const generateId = () => Math.random().toString(36).substring(2, 9);
+
+      const TEMPLATE_OPTIONS = [
+        { id: "kata_2", name: "Katta 2 Daire", description: "Her katta 2 bağımsız daire bulunur." },
+        { id: "kata_3", name: "Katta 3 Daire", description: "Her katta 3 bağımsız daire bulunur." },
+        { id: "kata_4", name: "Katta 4 Daire", description: "Her katta 4 bağımsız daireyi 2x2 grid ile gösterir." },
+        { id: "dukkan_ust_2", name: "Zemin Dükkan + Üstte 2 Daire", description: "Zemin katta dükkanlar, üst katlarda 2'şer daire bulunur." },
+        { id: "dukkan_ust_4", name: "Zemin Dükkan + Üstte 4 Daire", description: "Zemin katta dükkanlar, üst katlarda 4 daire bulunur." },
+        { id: "cati_piyesli", name: "Çatı Piyesli Bina", description: "En üst kat çatı piyesi, diğer katlar normal daire yerleşimidir." },
+        { id: "bodrum_zemin_normal", name: "Bodrum + Zemin + Normal Kat", description: "En altta depo bodrum, zemin dükkanlar ve normal daireler bulunur." },
+        { id: "karma_plan", name: "Karma Plan", description: "Her katta bağımsız bölüm sayısının kullanıcı tarafından seçildiği esnek plan." }
+      ];
+
+      const createUnits = (floorOrder, count, type, startNo, defaultArea = 100) => {
+        return Array.from({ length: count }, (_, i) => {
+          const unitNo = startNo + i;
+          const owner = (unitNo % 2 === 0) ? "landowner" : "contractor";
+          return {
+            id: `unit-${generateId()}`,
+            no: String(unitNo),
+            type,
+            area: defaultArea,
+            owner
+          };
+        });
+      };
+
+      const generateFloorsFromTemplate = (templateType) => {
+        const floors = [];
+        switch (templateType) {
+          case "kata_3":
+            floors.push({ id: `floor-${generateId()}`, name: "Çatı Katı", order: 3, units: createUnits(3, 3, "roof", 10, 90) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Normal Kat", order: 2, units: createUnits(2, 3, "apartment", 7, 110) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 3, "apartment", 4, 110) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 3, "apartment", 1, 100) });
+            break;
+          case "kata_4":
+            floors.push({ id: `floor-${generateId()}`, name: "Çatı Katı", order: 3, units: createUnits(3, 4, "roof", 13, 85) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Normal Kat", order: 2, units: createUnits(2, 4, "apartment", 9, 100) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 4, "apartment", 5, 100) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 4, "apartment", 1, 95) });
+            break;
+          case "dukkan_ust_2":
+            floors.push({ id: `floor-${generateId()}`, name: "Çatı Katı", order: 3, units: createUnits(3, 2, "roof", 7, 85) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Normal Kat", order: 2, units: createUnits(2, 2, "apartment", 5, 115) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 2, "apartment", 3, 115) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 2, "shop", 1, 140) });
+            break;
+          case "dukkan_ust_4":
+            floors.push({ id: `floor-${generateId()}`, name: "Çatı Katı", order: 3, units: createUnits(3, 4, "roof", 13, 85) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Normal Kat", order: 2, units: createUnits(2, 4, "apartment", 9, 100) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 4, "apartment", 5, 100) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 4, "shop", 1, 120) });
+            break;
+          case "cati_piyesli":
+            floors.push({ id: `floor-${generateId()}`, name: "Çatı Katı (Piyes)", order: 3, units: createUnits(3, 2, "roof", 7, 140) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Normal Kat", order: 2, units: createUnits(2, 2, "apartment", 5, 110) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 2, "apartment", 3, 110) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 2, "apartment", 1, 100) });
+            break;
+          case "bodrum_zemin_normal":
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 2, "apartment", 5, 110) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 2, "shop", 3, 130) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Bodrum Kat", order: -1, units: createUnits(-1, 2, "storage", 1, 90) });
+            break;
+          case "karma_plan":
+            floors.push({ id: `floor-${generateId()}`, name: "3. Kat", order: 3, units: createUnits(3, 2, "apartment", 7, 100) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Kat", order: 2, units: createUnits(2, 3, "apartment", 4, 90) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Kat", order: 1, units: createUnits(1, 2, "apartment", 2, 110) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 1, "shop", 1, 150) });
+            break;
+          case "kata_2":
+          default:
+            floors.push({ id: `floor-${generateId()}`, name: "Çatı Katı", order: 3, units: createUnits(3, 2, "roof", 7, 85) });
+            floors.push({ id: `floor-${generateId()}`, name: "2. Normal Kat", order: 2, units: createUnits(2, 2, "apartment", 5, 115) });
+            floors.push({ id: `floor-${generateId()}`, name: "1. Normal Kat", order: 1, units: createUnits(1, 2, "apartment", 3, 115) });
+            floors.push({ id: `floor-${generateId()}`, name: "Zemin Kat", order: 0, units: createUnits(0, 2, "apartment", 1, 100) });
+            break;
+        }
+        return floors;
+      };
+
+      const generateProjectFromTemplate = (templateType) => {
+        return {
+          id: `proj-${generateId()}`,
+          templateType,
+          floors: generateFloorsFromTemplate(templateType)
+        };
+      };
+
+      const getDemoProject = () => {
+        return {
+          id: "demo-project-id",
+          name: "Kentiva Örnek Kentsel Dönüşüm Projesi",
+          companyName: "Demo İnşaat Ltd. Şti.",
+          companyLogoUrl: "https://images.unsplash.com/photo-1545235617-9465d2a55698?w=200&auto=format&fit=crop&q=60&ixlib=rb-4.0.3",
+          landOwnerName: "Ahmet Yılmaz & Hissedarları",
+          contractorName: "Seçkin Yapı A.Ş.",
+          templateType: "kata_2",
+          floors: [
+            {
+              id: "floor-3",
+              name: "Çatı Katı",
+              order: 3,
+              units: [
+                { id: "unit-7", no: "7", type: "roof", area: 85, owner: "landowner" },
+                { id: "unit-8", no: "8", type: "roof", area: 85, owner: "contractor" }
+              ]
+            },
+            {
+              id: "floor-2",
+              name: "2. Normal Kat",
+              order: 2,
+              units: [
+                { id: "unit-5", no: "5", type: "apartment", area: 115, owner: "contractor" },
+                { id: "unit-6", no: "6", type: "apartment", area: 115, owner: "landowner" }
+              ]
+            },
+            {
+              id: "floor-1",
+              name: "1. Normal Kat",
+              order: 1,
+              units: [
+                { id: "unit-3", no: "3", type: "apartment", area: 115, owner: "landowner" },
+                { id: "unit-4", no: "4", type: "apartment", area: 115, owner: "contractor" }
+              ]
+            },
+            {
+              id: "floor-0",
+              name: "Zemin Kat",
+              order: 0,
+              units: [
+                { id: "unit-1", no: "1", type: "shop", area: 130, owner: "landowner" },
+                { id: "unit-2", no: "2", type: "shop", area: 130, owner: "contractor" }
+              ]
+            }
+          ]
+        };
+      };
+
+      // Math Helpers
+      const getTotalArea = (proj) => {
+        return proj.floors.reduce((acc, f) => acc + f.units.reduce((uAcc, u) => uAcc + u.area, 0), 0);
+      };
+
+      const getOwnerArea = (proj, ownerType) => {
+        return proj.floors.reduce((acc, f) => acc + f.units.filter(u => u.owner === ownerType).reduce((uAcc, u) => uAcc + u.area, 0), 0);
+      };
+
+      const getOwnerRatio = (proj, ownerType) => {
+        const total = getTotalArea(proj);
+        if (total === 0) return 0;
+        return Number(((getOwnerArea(proj, ownerType) / total) * 100).toFixed(1));
+      };
+
+      const getUnitsByOwner = (proj, ownerType) => {
+        const list = [];
+        proj.floors.forEach((f) => {
+          f.units.forEach((u) => {
+            if (u.owner === ownerType) {
+              list.push({
+                floorName: f.name,
+                ...u
+              });
+            }
+          });
+        });
+        return list;
+      };
+
+      const generateWrittenShareText = (proj) => {
+        const totalArea = getTotalArea(proj);
+        const ownerArea = getOwnerArea(proj, "landowner");
+        const contrArea = getOwnerArea(proj, "contractor");
+        const ownerPct = getOwnerRatio(proj, "landowner");
+        const contrPct = getOwnerRatio(proj, "contractor");
+
+        const totalUnitsCount = proj.floors.reduce((acc, f) => acc + f.units.length, 0);
+
+        let templateName = "Seçilen Şablon";
+        const matched = TEMPLATE_OPTIONS.find(o => o.id === proj.templateType);
+        if (matched) templateName = matched.name;
+
+        return `İşbu teklif kapsamında, "${proj.name || 'Kentiva Projesi'}" ismi altında inşa edilmesi planlanan kentsel dönüşüm projesinde, müteahhit firma sıfatıyla "${proj.contractorName || 'Müteahhit Firma'}" ile hak sahipleri temsilcisi sıfatıyla "${proj.landOwnerName || 'Arsa Sahibi'}" arasında bağımsız bölüm paylaşım mutabakatı detaylandırılmıştır.
+
+Bina tasarımı "${templateName}" şablonu referans alınarak planlanmış olup toplamda ${proj.floors.length} kat ve ${totalUnitsCount} adet bağımsız bölümden oluşmaktadır. Yapılan fizibilite neticesinde toplam net inşaat alanı ${totalArea} m² olarak hesaplanmıştır.
+
+Bu alandan Arsa Sahibi (Ahmet Yılmaz & Hissedarları) tarafına net %${ownerPct} oranında bir hak sahipliği atanmış olup, bu oran net ${ownerArea} m² bağımsız bölüme tekabül etmektedir. Yüklenici firma olan "${proj.contractorName}" tarafına ise proje maliyetleri, finansman ve yapım bedeli karşılığı olarak net %${contrPct} oranında hak sahipliği kalmış olup, bu da net ${contrArea} m² alana denk gelen bağımsız bölümlerin yükleniciye devredilmesini öngörmektedir. 
+
+Bağımsız bölümlerin detaylı kat, numara, kullanım tipi bazındaki dağılımı aşağıda paydaş listesinde gösterildiği gibidir.`;
+      };
+
+      const calculateProjectStats = (project) => {
+        const totalArea = getTotalArea(project);
+        const landownerArea = getOwnerArea(project, "landowner");
+        const contractorArea = getOwnerArea(project, "contractor");
+        const landownerRatio = getOwnerRatio(project, "landowner");
+        const contractorRatio = getOwnerRatio(project, "contractor");
+
+        let totalUnits = 0;
+        project.floors.forEach((f) => { totalUnits += f.units.length; });
+
+        return {
+          totalArea: Number(totalArea.toFixed(2)),
+          landownerArea: Number(landownerArea.toFixed(2)),
+          contractorArea: Number(contractorArea.toFixed(2)),
+          landownerRatio: Number(landownerRatio.toFixed(1)),
+          contractorRatio: Number(contractorRatio.toFixed(1)),
+          totalUnits
+        };
+      };
+
+      // -----------------------------------------------------------------------------
+      // COMPONENTS
+      // -----------------------------------------------------------------------------
+
+      // 1. Summary Cards Component
+      const SummaryCards = ({ stats }) => {
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div className="relative overflow-hidden bg-slate-800/80 border border-slate-700/60 rounded-xl p-5 shadow-lg">
+              <span className="text-sm font-medium text-slate-400">Toplam İnşaat Alanı</span>
+              <div className="mt-4 flex items-baseline">
+                <span className="text-3xl font-extrabold text-white tracking-tight">{stats.totalArea.toLocaleString("tr-TR")}</span>
+                <span className="ml-1.5 text-lg font-semibold text-indigo-400">m²</span>
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden bg-slate-800/80 border border-slate-700/60 rounded-xl p-5 shadow-lg">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-400">Arsa Sahibi Payı</span>
+                <div className="px-2 py-0.5 bg-slate-700 text-slate-200 text-xs font-bold rounded-full">% {stats.landownerRatio}</div>
+              </div>
+              <div className="mt-4 flex items-baseline">
+                <span className="text-3xl font-extrabold text-white tracking-tight">{stats.landownerArea.toLocaleString("tr-TR")}</span>
+                <span className="ml-1 text-lg font-semibold text-slate-400">m²</span>
+              </div>
+              <div className="mt-3 w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
+                <div className="bg-slate-400 h-full rounded-full" style={{ width: `${stats.landownerRatio}%` }}></div>
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden bg-slate-800/80 border border-slate-700/60 rounded-xl p-5 shadow-lg border-indigo-500/35">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-400">Müteahhit Payı</span>
+                <div className="px-2 py-0.5 bg-indigo-600/30 text-indigo-300 text-xs font-bold rounded-full border border-indigo-500/30">% {stats.contractorRatio}</div>
+              </div>
+              <div className="mt-4 flex items-baseline">
+                <span className="text-3xl font-extrabold text-indigo-300 tracking-tight">{stats.contractorArea.toLocaleString("tr-TR")}</span>
+                <span className="ml-1 text-lg font-semibold text-indigo-400">m²</span>
+              </div>
+              <div className="mt-3 w-full bg-slate-700 rounded-full h-1.5 overflow-hidden">
+                <div className="bg-indigo-500 h-full rounded-full" style={{ width: `${stats.contractorRatio}%` }}></div>
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden bg-slate-800/80 border border-slate-700/60 rounded-xl p-5 shadow-lg">
+              <span className="text-sm font-medium text-slate-400">Bölüm Sayısı</span>
+              <div className="mt-4 flex items-baseline">
+                <span className="text-3xl font-extrabold text-white tracking-tight">{stats.totalUnits}</span>
+                <span className="ml-1.5 text-lg font-medium text-emerald-400">Bağımsız</span>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // 2. Project Settings Panel Component
+      const ProjectSettingsPanel = ({
+        project,
+        selectedFloorId,
+        onUpdateProject,
+        onTemplateChange,
+        onSelectFloor,
+        onAddFloor,
+        onCopyFloor,
+        onDeleteFloor,
+        onUpdateFloorUnitsCount
+      }) => {
+        return (
+          <div className="flex flex-col space-y-5 bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-md shadow-xl text-slate-200">
+            <div className="flex items-center space-x-2 pb-4 border-b border-slate-700/50">
+              <h2 className="text-base font-bold text-white tracking-wide flex items-center">
+                <span className="mr-2">⚙️</span> Proje Ayarları
+              </h2>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">Proje Adı</label>
+                <input
+                  type="text"
+                  value={project.name}
+                  onChange={(e) => onUpdateProject({ name: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Müteahhit Firma</label>
+                  <input
+                    type="text"
+                    value={project.contractorName}
+                    onChange={(e) => onUpdateProject({ contractorName: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Arsa Sahibi</label>
+                  <input
+                    type="text"
+                    value={project.landOwnerName}
+                    onChange={(e) => onUpdateProject({ landOwnerName: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Firma Adı</label>
+                  <input
+                    type="text"
+                    value={project.companyName}
+                    onChange={(e) => onUpdateProject({ companyName: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Logo URL</label>
+                  <input
+                    type="text"
+                    value={project.companyLogoUrl || ""}
+                    onChange={(e) => onUpdateProject({ companyLogoUrl: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
+                    placeholder="https://example.com/logo.png"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-4 border-t border-slate-700/40">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-indigo-400">Hazır Şablonlar</h3>
+              <div className="grid grid-cols-1 gap-2 max-h-[160px] overflow-y-auto pr-1">
+                {TEMPLATE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => onTemplateChange(opt.id)}
+                    className={`flex flex-col text-left p-2.5 rounded-xl border transition-all ${
+                      project.templateType === opt.id
+                        ? "bg-indigo-600/25 border-indigo-500 text-white shadow-indigo-500/5 shadow-md"
+                        : "bg-slate-900/50 border-slate-700/60 hover:bg-slate-700/30 text-slate-350"
+                    }`}
+                  >
+                    <span className="text-xs font-bold">{opt.name}</span>
+                    <span className="text-[10px] text-slate-400 mt-0.5">{opt.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-4 border-t border-slate-700/40 flex-1">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-indigo-400">Kat Düzeni</h3>
+                <button
+                  onClick={onAddFloor}
+                  className="flex items-center space-x-1 text-[11px] font-bold text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-0.5 rounded-md transition-all"
+                >
+                  <span>+ Kat Ekle</span>
+                </button>
+              </div>
+
+              <div className="max-h-[220px] overflow-y-auto pr-1 space-y-1.5">
+                {[...project.floors]
+                  .sort((a, b) => b.order - a.order)
+                  .map((floor) => {
+                    const isSelected = selectedFloorId === floor.id;
+                    return (
+                      <div
+                        key={floor.id}
+                        className={`flex flex-col rounded-lg border transition-all ${
+                          isSelected
+                            ? "bg-slate-700/40 border-slate-500 text-white font-medium"
+                            : "bg-slate-900/30 border-slate-800 hover:bg-slate-850 text-slate-300"
+                        }`}
+                      >
+                        <div 
+                          onClick={() => onSelectFloor(floor.id)}
+                          className="flex items-center justify-between p-2 cursor-pointer w-full"
+                        >
+                          <span className="text-xs">🏢 {floor.name}</span>
+                          <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded-full">
+                            {floor.units.length} Bölüm
+                          </span>
+                        </div>
+
+                        {isSelected && (
+                          <div 
+                            className="px-2 pb-2 mt-0.5 border-t border-slate-700/50 pt-2 flex items-center justify-between w-full"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex items-center space-x-1.5">
+                              <span className="text-[10px] text-slate-400 font-semibold">Bölüm Sayısı:</span>
+                              <input
+                                type="number"
+                                min="1"
+                                max="10"
+                                value={floor.units.length}
+                                onChange={(e) => {
+                                  const val = Math.max(1, Math.min(10, Number(e.target.value) || 1));
+                                  onUpdateFloorUnitsCount(floor.id, val);
+                                }}
+                                className="w-10 bg-slate-900 border border-slate-750 rounded px-1 text-center text-xs text-white focus:outline-none focus:border-indigo-500"
+                              />
+                            </div>
+                            <div className="flex items-center space-x-1">
+                              <button
+                                title="Katı Kopyala"
+                                onClick={() => onCopyFloor(floor.id)}
+                                className="p-1 hover:bg-slate-600 rounded text-slate-300"
+                              >
+                                📋
+                              </button>
+                              <button
+                                title="Katı Sil"
+                                disabled={project.floors.length <= 1}
+                                onClick={() => onDeleteFloor(floor.id)}
+                                className="p-1 hover:bg-red-500/20 rounded text-red-400 disabled:opacity-30"
+                              >
+                                🗑️
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // 3. Building Canvas Component
+      const BuildingCanvas = ({ project, selectedUnitId, onSelectUnit }) => {
+        const sortedFloors = [...project.floors].sort((a, b) => b.order - a.order);
+        const leftMargin = 160;
+        const unitWidth = 135;
+        const unitHeight = 76;
+        const gapX = 10;
+        const gapY = 16;
+        const roofHeight = 45;
+
+        // Dynamic Heights
+        const floorHeights = [];
+        const floorYPositions = [];
+        let currentY = roofHeight;
+        
+        sortedFloors.forEach((floor) => {
+          floorYPositions.push(currentY);
+          const is2x2 = floor.units.length === 4;
+          const h = is2x2 ? (2 * unitHeight + 6) : unitHeight;
+          floorHeights.push(h);
+          currentY += h + gapY;
+        });
+
+        const getFloorCols = (floor) => {
+          if (floor.units.length === 4) return 2;
+          return floor.units.length;
+        };
+
+        const maxCols = project.floors.length > 0
+          ? Math.max(...project.floors.map(getFloorCols))
+          : 1;
+
+        const buildingWidth = maxCols * (unitWidth + gapX) - gapX;
+        const svgWidth = leftMargin + buildingWidth + 40;
+        const svgHeight = currentY + 30;
+
+        const getTypeNameTurkish = (type) => {
+          switch (type) {
+            case "shop": return "Dükkan";
+            case "storage": return "Depo";
+            case "roof": return "Çatı Piyesi";
+            case "office": return "Ofis";
+            case "apartment":
+            default: return "Daire";
+          }
+        };
+
+        return (
+          <div className="flex flex-col bg-slate-800/40 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-md shadow-xl text-slate-200">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-700/50 mb-6">
+              <div>
+                <h2 className="text-base font-bold text-white tracking-wide">Bina Paylaşım Şeması</h2>
+                <p className="text-[11px] text-slate-400">Tıklayıp sağ panelden düzenleyin</p>
+              </div>
+              <div className="flex items-center space-x-3 text-xs">
+                <div className="flex items-center space-x-1">
+                  <span className="w-3 h-3 rounded bg-slate-100 border border-slate-350 block"></span>
+                  <span className="text-slate-400 text-[10px]">Arsa Sahibi</span>
+                </div>
+                <div className="flex items-center space-x-1">
+                  <span className="w-3 h-3 rounded bg-indigo-600 block"></span>
+                  <span className="text-slate-400 text-[10px]">Müteahhit</span>
+                </div>
+              </div>
+            </div>
+
+            {project.floors.length === 0 ? (
+              <div className="py-20 text-center text-slate-500 text-sm">Kat bulunmuyor.</div>
+            ) : (
+              <div className="w-full overflow-x-auto pb-2">
+                <div className="flex justify-center min-w-[600px]">
+                  <svg width={svgWidth} height={svgHeight} viewBox={`0 0 ${svgWidth} ${svgHeight}`} className="select-none">
+                    <defs>
+                      <linearGradient id="contractor-gradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#6366f1" />
+                        <stop offset="100%" stopColor="#4338ca" />
+                      </linearGradient>
+                      <filter id="neon-glow" x="-20%" y="-20%" width="140%" height="140%">
+                        <feGaussianBlur stdDeviation="5" result="blur" />
+                        <feMerge>
+                          <feMergeNode in="blur" />
+                          <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                      </filter>
+                    </defs>
+
+                    {/* Slanted Roof */}
+                    {sortedFloors.length > 0 && (
+                      <polygon
+                        points={`${leftMargin - 10},${roofHeight} ${leftMargin + (getFloorCols(sortedFloors[0]) * (unitWidth + gapX) - gapX) / 2},12 ${leftMargin + getFloorCols(sortedFloors[0]) * (unitWidth + gapX) - gapX + 10},${roofHeight}`}
+                        fill="#312e81"
+                        stroke="#4f46e5"
+                        strokeWidth="2.5"
+                      />
+                    )}
+
+                    {sortedFloors.map((floor, fIndex) => {
+                      const floorY = floorYPositions[fIndex];
+                      const floorVisualHeight = floorHeights[fIndex];
+                      const numCols = getFloorCols(floor);
+                      const floorUnitsWidth = numCols * (unitWidth + gapX) - gapX;
+
+                      return (
+                        <g key={floor.id}>
+                          {/* Slab line */}
+                          <rect
+                            x={leftMargin - 15}
+                            y={floorY + floorVisualHeight + 2}
+                            width={floorUnitsWidth + 30}
+                            height={3}
+                            fill="#475569"
+                            opacity="0.6"
+                          />
+
+                          {/* Floor Name */}
+                          <text
+                            x={leftMargin - 25}
+                            y={floorY + floorVisualHeight / 2}
+                            fill="#94a3b8"
+                            className="text-xs font-bold font-sans"
+                            textAnchor="end"
+                            dominantBaseline="middle"
+                          >
+                            {floor.name}
+                          </text>
+
+                          <circle cx={leftMargin - 15} cy={floorY + floorVisualHeight / 2} r={3} fill="#6366f1" />
+
+                          {/* Render Units with 2x2 grid support */}
+                          {floor.units.map((unit, uIndex) => {
+                            const is2x2 = floor.units.length === 4;
+                            let unitX = leftMargin + uIndex * (unitWidth + gapX);
+                            let unitY = floorY;
+
+                            if (is2x2) {
+                              const col = uIndex % 2;
+                              const row = Math.floor(uIndex / 2);
+                              unitX = leftMargin + col * (unitWidth + gapX);
+                              unitY = floorY + row * (unitHeight + 6);
+                            }
+
+                            const isSelected = selectedUnitId === unit.id;
+                            const isContractor = unit.owner === "contractor";
+
+                            return (
+                              <g
+                                key={unit.id}
+                                className="cursor-pointer"
+                                onClick={() => onSelectUnit(unit.id, floor.id)}
+                              >
+                                <rect
+                                  x={unitX}
+                                  y={unitY}
+                                  width={unitWidth}
+                                  height={unitHeight}
+                                  rx={6}
+                                  ry={6}
+                                  fill={isContractor ? "url(#contractor-gradient)" : "#f1f5f9"}
+                                  stroke={isSelected ? "#38bdf8" : isContractor ? "#4f46e5" : "#cbd5e1"}
+                                  strokeWidth={isSelected ? 3 : 1.5}
+                                  filter={isSelected ? "url(#neon-glow)" : undefined}
+                                />
+
+                                <text
+                                  x={unitX + 14}
+                                  y={unitY + 28}
+                                  fill={isContractor ? "#ffffff" : "#0f172a"}
+                                  className="text-base font-extrabold"
+                                  dominantBaseline="central"
+                                >
+                                  {unit.no}
+                                </text>
+
+                                <rect
+                                  x={unitX + unitWidth - 32}
+                                  y={unitY + 12}
+                                  width={20}
+                                  height={14}
+                                  rx={3}
+                                  fill={isContractor ? "#4338ca" : "#e2e8f0"}
+                                />
+                                <text
+                                  x={unitX + unitWidth - 22}
+                                  y={unitY + 19}
+                                  fill={isContractor ? "#e0e7ff" : "#475569"}
+                                  className="text-[9px] font-bold"
+                                  textAnchor="middle"
+                                  dominantBaseline="central"
+                                >
+                                  {isContractor ? "M" : "A"}
+                                </text>
+
+                                <text
+                                  x={unitX + 14}
+                                  y={unitY + 54}
+                                  fill={isContractor ? "#c7d2fe" : "#64748b"}
+                                  className="text-[10px] font-semibold"
+                                  dominantBaseline="central"
+                                >
+                                  {getTypeNameTurkish(unit.type)}
+                                </text>
+
+                                <text
+                                  x={unitX + unitWidth - 14}
+                                  y={unitY + 54}
+                                  fill={isContractor ? "#ffffff" : "#1e293b"}
+                                  className="text-xs font-bold"
+                                  textAnchor="end"
+                                  dominantBaseline="central"
+                                >
+                                  {unit.area} m²
+                                </text>
+                              </g>
+                            );
+                          })}
+                        </g>
+                      );
+                    })}
+
+                    {/* Foundation */}
+                    {sortedFloors.length > 0 && (
+                      <rect
+                        x={leftMargin - 20}
+                        y={currentY - 5}
+                        width={maxCols * (unitWidth + gapX) + 40}
+                        height={6}
+                        fill="#1e293b"
+                        rx={3}
+                      />
+                    )}
+                  </svg>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      // 4. Unit Editor Panel Component
+      const UnitEditorPanel = ({ selectedUnit, selectedFloorName, onUpdateUnit }) => {
+        if (!selectedUnit) {
+          return (
+            <div className="flex flex-col items-center justify-center min-h-[250px] bg-slate-800/60 border border-slate-700/60 rounded-2xl p-6 text-center text-slate-400">
+              <span className="text-3xl mb-3">👈</span>
+              <h3 className="text-sm font-bold text-white mb-1">Bölüm Seçilmedi</h3>
+              <p className="text-[11px] max-w-[180px]">Bina şemasından bir bölüme tıklayarak m² ve sahiplik ayarını güncelleyin.</p>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex flex-col space-y-4 bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-md shadow-xl text-slate-200">
+            <h2 className="text-base font-bold text-white tracking-wide border-b border-slate-700/50 pb-3">
+              📝 Bölüm {selectedUnit.no} Düzenle
+            </h2>
+            <p className="text-[11px] text-slate-400 -mt-2">{selectedFloorName || "Seçili Kat"}</p>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">Bölüm No</label>
+                <input
+                  type="text"
+                  value={selectedUnit.no}
+                  onChange={(e) => onUpdateUnit(selectedUnit.id, { no: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">Bölüm Tipi</label>
+                <select
+                  value={selectedUnit.type}
+                  onChange={(e) => onUpdateUnit(selectedUnit.id, { type: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none"
+                >
+                  <option value="apartment">Daire</option>
+                  <option value="shop">Dükkan</option>
+                  <option value="roof">Çatı Piyesi</option>
+                  <option value="storage">Depo</option>
+                  <option value="office">Ofis</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">Alan (m²)</label>
+                <input
+                  type="number"
+                  value={selectedUnit.area || ""}
+                  onChange={(e) => onUpdateUnit(selectedUnit.id, { area: Number(e.target.value) || 0 })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1.5">Hak Sahipliği</label>
+                <div className="flex bg-slate-900 border border-slate-700 rounded-lg p-1">
+                  <button
+                    onClick={() => onUpdateUnit(selectedUnit.id, { owner: "landowner" })}
+                    className={`flex-1 text-center py-1.5 rounded text-[11px] font-bold transition-all ${
+                      selectedUnit.owner === "landowner" ? "bg-white text-slate-900" : "text-slate-400"
+                    }`}
+                  >
+                    Arsa Sahibi
+                  </button>
+                  <button
+                    onClick={() => onUpdateUnit(selectedUnit.id, { owner: "contractor" })}
+                    className={`flex-1 text-center py-1.5 rounded text-[11px] font-bold transition-all ${
+                      selectedUnit.owner === "contractor" ? "bg-indigo-600 text-white" : "text-slate-400"
+                    }`}
+                  >
+                    Müteahhit
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // 5. Offer Preview & Print Template
+      const OfferPreview = ({ project, stats }) => {
+        const currentDate = new Date().toLocaleDateString("tr-TR", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+
+        const getTypeNameTurkish = (type) => {
+          switch (type) {
+            case "shop": return "Dükkan";
+            case "storage": return "Depo";
+            case "roof": return "Çatı Piyesi";
+            case "office": return "Ofis";
+            case "apartment":
+            default: return "Daire";
+          }
+        };
+
+        return (
+          <div className="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-6 backdrop-blur-md shadow-xl text-slate-200">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-700/50 mb-6">
+              <div>
+                <h2 className="text-base font-bold text-white tracking-wide">Teklif Önizleme & PDF</h2>
+                <p className="text-xs text-slate-400">Müşteriye paylaşım çıktısı almak için yazdırın</p>
+              </div>
+              <button
+                onClick={() => window.print()}
+                className="flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all shadow-lg active:scale-95"
+              >
+                <span>🖨️ Yazdır / PDF</span>
+              </button>
+            </div>
+
+            <div className="bg-white text-slate-900 rounded-xl p-8 max-w-4xl mx-auto border border-slate-200 print:border-none print:shadow-none print:p-0" id="print-offer-document">
+              
+              {/* PAGE 1 */}
+              <div className="flex justify-between items-center pb-5 border-b-2 border-slate-200">
+                <div className="flex items-center space-x-3">
+                  <div className="h-12 w-12 bg-slate-900 text-indigo-400 rounded-lg flex items-center justify-center font-extrabold text-xl">🏢</div>
+                  <div>
+                    <h1 className="text-base font-black uppercase text-slate-950">{project.companyName}</h1>
+                    <p className="text-[10px] text-slate-500 font-medium">Kentsel Dönüşüm</p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[11px] text-slate-500 font-bold">Tarih: {currentDate}</div>
+                  <div className="text-[10px] text-slate-400">Ref: KD-{Math.floor(100000 + Math.random() * 900000)}</div>
+                </div>
+              </div>
+
+              <div className="text-center my-6">
+                <h2 className="text-xl font-extrabold text-slate-950 tracking-tight">KENTSEL DÖNÜŞÜM PAYLAŞIM VE TEKLİF DÖKÜMANI</h2>
+                <p className="text-[10px] text-slate-400 mt-0.5 uppercase tracking-widest font-semibold">{project.name}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 bg-slate-50 border border-slate-100 rounded-xl p-4 mb-6 text-xs">
+                <div>
+                  <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider">MÜTEAHHİT FİRMA</span>
+                  <div className="font-bold text-slate-900 mt-0.5">{project.contractorName}</div>
+                </div>
+                <div>
+                  <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider">ARSA SAHİBI TEMSİLCİSİ</span>
+                  <div className="font-bold text-slate-900 mt-0.5">{project.landOwnerName}</div>
+                </div>
+              </div>
+
+              {/* Block Diagram */}
+              <div className="mb-6">
+                <h3 className="text-[11px] uppercase font-bold text-slate-500 mb-2">BİNA ŞEMASI DAĞILIMI</h3>
+                <div className="border border-slate-200 rounded-xl p-4 bg-slate-50">
+                  <div className="flex flex-col space-y-1.5">
+                    {[...project.floors]
+                      .sort((a, b) => b.order - a.order)
+                      .map((floor) => (
+                        <div key={floor.id} className="flex items-center">
+                          <span className="w-20 text-[9px] font-bold text-slate-400 text-right pr-3 truncate shrink-0">{floor.name}</span>
+                          <div className="flex flex-1 gap-1">
+                            {floor.units.map((unit) => {
+                              const isContractor = unit.owner === "contractor";
+                              return (
+                                <div
+                                  key={unit.id}
+                                  className={`flex-1 text-center py-1.5 px-0.5 rounded border text-[9px] font-bold ${
+                                    isContractor ? "bg-indigo-600 text-white border-indigo-700" : "bg-slate-100 text-slate-900 border-slate-300"
+                                  }`}
+                                >
+                                  No {unit.no} ({unit.area}m²)
+                                  <div className="text-[7px] opacity-75 mt-0.5">{isContractor ? "Müt" : "Arsa"}</div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Table */}
+              <div className="mb-6 border border-slate-200 rounded-xl overflow-hidden">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-700 font-extrabold border-b border-slate-200">
+                      <th className="py-2 px-3">Kat</th>
+                      <th className="py-2 px-3 text-center">No</th>
+                      <th className="py-2 px-3">Tip</th>
+                      <th className="py-2 px-3 text-right">Net Alan (m²)</th>
+                      <th className="py-2 px-3 text-center">Hak Sahibi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-150">
+                    {[...project.floors]
+                      .sort((a, b) => b.order - a.order)
+                      .flatMap((floor) => floor.units.map(u => ({ floorName: floor.name, ...u })))
+                      .map((row) => (
+                        <tr key={row.id}>
+                          <td className="py-1.5 px-3 font-semibold text-slate-900">{row.floorName}</td>
+                          <td className="py-1.5 px-3 text-center font-bold">{row.no}</td>
+                          <td className="py-1.5 px-3 text-slate-500">{getTypeNameTurkish(row.type)}</td>
+                          <td className="py-1.5 px-3 text-right font-extrabold">{row.area} m²</td>
+                          <td className="py-1.5 px-3 text-center">
+                            <span className={`inline-block text-[9px] px-2 py-0.5 rounded-full font-bold border ${
+                              row.owner === "contractor" ? "bg-indigo-50 text-indigo-700 border-indigo-200" : "bg-slate-100 text-slate-650 border-slate-200"
+                            }`}>
+                              {row.owner === "contractor" ? "Müteahhit" : "Arsa Sahibi"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Stats Block */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden mb-6">
+                <div className="grid grid-cols-3 divide-x divide-slate-200 text-center py-3 bg-slate-50">
+                  <div>
+                    <span className="text-[9px] font-bold text-slate-400 block">TOPLAM ALAN</span>
+                    <span className="text-base font-black text-slate-900 mt-0.5 inline-block">{stats.totalArea} m²</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold text-slate-400 block">ARSA SAHİBİ HİSSESİ</span>
+                    <span className="text-base font-black text-slate-800 mt-0.5 inline-block">% {stats.landownerRatio}</span>
+                    <div className="text-[9px] text-slate-450 font-bold">{stats.landownerArea} m²</div>
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-bold text-slate-400 block">MÜTEAHHİT HİSSESİ</span>
+                    <span className="text-base font-black text-indigo-700 mt-0.5 inline-block">% {stats.contractorRatio}</span>
+                    <div className="text-[9px] text-indigo-500 font-bold">{stats.contractorArea} m²</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Signatures (Page 1) */}
+              <div className="grid grid-cols-2 gap-6 text-center pt-6 border-t border-slate-200 text-xs">
+                <div>
+                  <div className="text-[9px] uppercase font-bold text-slate-400">ARSA SAHİPLERİ TEMSİLCİSİ</div>
+                  <div className="font-bold text-slate-900 mt-0.5">{project.landOwnerName}</div>
+                  <div className="h-12 mt-2 border border-dashed border-slate-200 rounded flex items-center justify-center text-[9px] text-slate-400">İmza</div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase font-bold text-slate-400">MÜTEAHHİT FİRMA YETKİLİSİ</div>
+                  <div className="font-bold text-slate-900 mt-0.5">{project.contractorName}</div>
+                  <div className="h-12 mt-2 border border-dashed border-slate-200 rounded flex items-center justify-center text-[9px] text-slate-400">İmza</div>
+                </div>
+              </div>
+
+              {/* PAGE BREAK (SCREEN ONLY SHOWS DASHED LINE) */}
+              <div className="my-10 border-t-2 border-dashed border-slate-300 print:hidden"></div>
+
+              {/* ==================================================== */}
+              {/* PAGE 2: YAZILI PAYLAŞIM VE ORAN AÇIKLAMASI           */}
+              {/* ==================================================== */}
+              <div className="print:mt-0 print:pt-0" style={{ pageBreakBefore: "always", breakBefore: "page" }}>
+                
+                {/* Document Header (Page 2) */}
+                <div className="flex justify-between items-center pb-5 border-b-2 border-slate-200">
+                  <div className="flex items-center space-x-3">
+                    <div className="h-12 w-12 bg-slate-900 text-indigo-400 rounded-lg flex items-center justify-center font-extrabold text-xl">🏢</div>
+                    <div>
+                      <h1 className="text-base font-black uppercase text-slate-950">{project.companyName}</h1>
+                      <p className="text-[10px] text-slate-500 font-medium">Kentsel Dönüşüm</p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[11px] text-slate-500 font-bold">Tarih: {currentDate}</div>
+                    <div className="text-[10px] text-slate-400">Ref: KD-{Math.floor(100000 + Math.random() * 900000)}</div>
+                  </div>
+                </div>
+
+                {/* Title */}
+                <div className="text-center my-6">
+                  <h2 className="text-xl font-extrabold text-slate-950 tracking-tight">YAZILI PAYLAŞIM VE ORAN AÇIKLAMASI</h2>
+                  <p className="text-[10px] text-slate-400 mt-0.5 uppercase tracking-widest font-semibold">{project.name}</p>
+                </div>
+
+                {/* Written Share Narrative Box */}
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-5 mb-6 text-[11px] text-slate-800 leading-relaxed whitespace-pre-line text-justify shadow-inner">
+                  {generateWrittenShareText(project)}
+                </div>
+
+                {/* Paylaşım Bazlı Detaylı Bölüm Listesi */}
+                <div className="mb-6">
+                  <h3 className="text-[11px] uppercase font-bold text-slate-500 mb-2">PAYLAŞIM BAZLI DETAYLI BÖLÜM LİSTESİ</h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Landowner Units List */}
+                    <div className="border border-slate-200 rounded-xl p-3 bg-white">
+                      <h4 className="text-[11px] font-bold text-slate-800 border-b pb-1.5 mb-1.5 uppercase flex justify-between">
+                        <span>Arsa Sahibi Bölümleri</span>
+                        <span className="text-[9px] bg-slate-100 px-1.5 py-0.5 rounded-full font-bold">
+                          {getUnitsByOwner(project, "landowner").length} Adet
+                        </span>
+                      </h4>
+                      <div className="max-h-[160px] overflow-y-auto space-y-1 text-[10px] text-slate-600">
+                        {getUnitsByOwner(project, "landowner").map((u, i) => (
+                          <div key={i} className="flex justify-between py-0.5 border-b border-slate-50 last:border-none">
+                            <span className="font-semibold text-slate-800">{u.floorName} / No {u.no}</span>
+                            <span className="text-[9px] text-slate-400">({getTypeNameTurkish(u.type)})</span>
+                            <span className="font-bold text-slate-900">{u.area} m²</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Contractor Units List */}
+                    <div className="border border-slate-200 rounded-xl p-3 bg-white">
+                      <h4 className="text-[11px] font-bold text-indigo-700 border-b border-indigo-50 pb-1.5 mb-1.5 uppercase flex justify-between">
+                        <span>Müteahhit Bölümleri</span>
+                        <span className="text-[9px] bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-full font-bold">
+                          {getUnitsByOwner(project, "contractor").length} Adet
+                        </span>
+                      </h4>
+                      <div className="max-h-[160px] overflow-y-auto space-y-1 text-[10px] text-slate-600">
+                        {getUnitsByOwner(project, "contractor").map((u, i) => (
+                          <div key={i} className="flex justify-between py-0.5 border-b border-slate-50 last:border-none">
+                            <span className="font-semibold text-slate-800">{u.floorName} / No {u.no}</span>
+                            <span className="text-[9px] text-indigo-450">({getTypeNameTurkish(u.type)})</span>
+                            <span className="font-bold text-slate-900">{u.area} m²</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Signatures (Page 2) */}
+                <div className="grid grid-cols-2 gap-6 text-center pt-6 border-t border-slate-200 text-xs mt-8">
+                  <div>
+                    <div className="text-[9px] uppercase font-bold text-slate-400">ARSA SAHİPLERİ TEMSİLCİSİ</div>
+                    <div className="font-bold text-slate-900 mt-0.5">{project.landOwnerName}</div>
+                    <div className="h-12 mt-2 border border-dashed border-slate-200 rounded flex items-center justify-center text-[9px] text-slate-400">İmza</div>
+                  </div>
+                  <div>
+                    <div className="text-[9px] uppercase font-bold text-slate-400">MÜTEAHHİT FİRMA YETKİLİSİ</div>
+                    <div className="font-bold text-slate-900 mt-0.5">{project.contractorName}</div>
+                    <div className="h-12 mt-2 border border-dashed border-slate-200 rounded flex items-center justify-center text-[9px] text-slate-400">İmza</div>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+        );
+      };
+
+      // 6. MAIN APP ASSEMBLY
+      const App = () => {
+        const [project, setProject] = useState(() => {
+          const saved = localStorage.getItem("kentiva_active_project");
+          if (saved) {
+            try { return JSON.parse(saved); } catch (e) {}
+          }
+          return getDemoProject();
+        });
+
+        const [selectedFloorId, setSelectedFloorId] = useState(null);
+        const [selectedUnitId, setSelectedUnitId] = useState(null);
+        const [notification, setNotification] = useState(null);
+
+        useEffect(() => {
+          localStorage.setItem("kentiva_active_project", JSON.stringify(project));
+        }, [project]);
+
+        const showToast = (msg) => {
+          setNotification(msg);
+          setTimeout(() => setNotification(null), 3000);
+        };
+
+        const handleUpdateProject = (fields) => {
+          setProject(prev => ({ ...prev, ...fields }));
+        };
+
+        const handleTemplateChange = (templateId) => {
+          const fresh = generateProjectFromTemplate(templateId);
+          setProject(prev => ({
+            ...prev,
+            templateType: templateId,
+            floors: fresh.floors
+          }));
+          setSelectedFloorId(null);
+          setSelectedUnitId(null);
+          showToast("Hazır şablon yüklendi!");
+        };
+
+        const handleSelectFloor = (floorId) => {
+          setSelectedFloorId(floorId);
+          const floor = project.floors.find(f => f.id === floorId);
+          if (floor && floor.units.length > 0) {
+            setSelectedUnitId(floor.units[0].id);
+          } else {
+            setSelectedUnitId(null);
+          }
+        };
+
+        const handleSelectUnit = (unitId, floorId) => {
+          setSelectedUnitId(unitId);
+          setSelectedFloorId(floorId);
+        };
+
+        const handleUpdateUnit = (unitId, fields) => {
+          setProject(prev => {
+            const updated = prev.floors.map(f => {
+              const units = f.units.map(u => u.id === unitId ? { ...u, ...fields } : u);
+              return { ...f, units };
+            });
+            return { ...prev, floors: updated };
+          });
+        };
+
+        const handleUpdateFloorUnitsCount = (floorId, count) => {
+          setProject((prev) => {
+            const updatedFloors = prev.floors.map((floor) => {
+              if (floor.id !== floorId) return floor;
+              
+              const currentCount = floor.units.length;
+              if (currentCount === count) return floor;
+              
+              let newUnits = [...floor.units];
+              if (count > currentCount) {
+                const diff = count - currentCount;
+                const lastUnitNo = currentCount > 0 
+                  ? Math.max(...floor.units.map(u => Number(u.no) || 0)) 
+                  : floor.order * 10;
+                
+                const defaultType = floor.order === 3 
+                  ? "roof" 
+                  : floor.order === 0 
+                    ? "shop" 
+                    : floor.order < 0 
+                      ? "storage" 
+                      : "apartment";
+
+                const addedUnits = Array.from({ length: diff }, (_, i) => {
+                  const unitNo = lastUnitNo + i + 1;
+                  const owner = (unitNo % 2 === 0) ? "landowner" : "contractor";
+                  return {
+                    id: `unit-${generateId()}`,
+                    no: String(unitNo),
+                    type: defaultType,
+                    area: 100,
+                    owner
+                  };
+                });
+                newUnits = [...newUnits, ...addedUnits];
+              } else {
+                newUnits = newUnits.slice(0, count);
+              }
+              
+              return {
+                ...floor,
+                units: newUnits
+              };
+            });
+            
+            return {
+              ...prev,
+              floors: updatedFloors
+            };
+          });
+        };
+
+        const handleAddFloor = () => {
+          const maxOrder = project.floors.length > 0 ? Math.max(...project.floors.map(f => f.order)) : -1;
+          const newOrder = maxOrder + 1;
+          const newFloorId = `floor-${generateId()}`;
+
+          let unitCount = 2;
+          let defaultType = "apartment";
+          if (project.templateType === "kata_3") unitCount = 3;
+          
+          let name = `${newOrder}. Normal Kat`;
+          if (newOrder === 0) {
+            name = "Zemin Kat";
+            if (project.templateType === "dukkan_ust_2" || project.templateType === "dukkan_ust_4" || project.templateType === "bodrum_zemin_normal") {
+              defaultType = "shop";
+            }
+          }
+
+          const newFloor = {
+            id: newFloorId,
+            name,
+            order: newOrder,
+            units: createUnits(newOrder, unitCount, defaultType, newOrder * 10 + 1, 100)
+          };
+
+          setProject(prev => ({ ...prev, floors: [...prev.floors, newFloor] }));
+          setSelectedFloorId(newFloorId);
+          showToast("Kat başarıyla eklendi!");
+        };
+
+        const handleCopyFloor = (floorId) => {
+          const source = project.floors.find(f => f.id === floorId);
+          if (!source) return;
+
+          const newFloorId = `floor-${generateId()}`;
+          const newOrder = source.order + 1;
+          const duplicatedUnits = source.units.map(u => ({
+            ...u,
+            id: `unit-${generateId()}`,
+            no: `${u.no}A`
+          }));
+
+          const adjusted = project.floors.map(f => f.order > source.order ? { ...f, order: f.order + 1 } : f);
+          const copied = {
+            id: newFloorId,
+            name: `${source.name} (Kopya)`,
+            order: newOrder,
+            units: duplicatedUnits
+          };
+
+          setProject(prev => ({ ...prev, floors: [...adjusted, copied] }));
+          setSelectedFloorId(newFloorId);
+          showToast("Kat kopyalandı!");
+        };
+
+        const handleDeleteFloor = (floorId) => {
+          if (project.floors.length <= 1) {
+            showToast("Binada en az 1 kat bulunmalıdır!");
+            return;
+          }
+          const remaining = project.floors.filter(f => f.id !== floorId);
+          const sorted = [...remaining].sort((a, b) => a.order - b.order);
+          const aligned = sorted.map((f, idx) => ({ ...f, order: idx }));
+
+          setProject(prev => ({ ...prev, floors: aligned }));
+          setSelectedFloorId(null);
+          setSelectedUnitId(null);
+          showToast("Kat silindi.");
+        };
+
+        const handleReset = () => {
+          if (window.confirm("Projeyi sıfırlamak istiyor musunuz?")) {
+            setProject(getDemoProject());
+            setSelectedFloorId(null);
+            setSelectedUnitId(null);
+            showToast("Veriler sıfırlandı!");
+          }
+        };
+
+        const stats = calculateProjectStats(project);
+        const selectedUnit = project.floors.flatMap(f => f.units).find(u => u.id === selectedUnitId) || null;
+        const selectedFloorName = selectedUnitId ? project.floors.find(f => f.units.some(u => u.id === selectedUnitId))?.name || null : null;
+
+        return (
+          <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased">
+            {notification && (
+              <div className="fixed top-5 right-5 z-50 bg-indigo-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-lg border border-indigo-400 no-print">
+                {notification}
+              </div>
+            )}
+
+            <header className="bg-slate-950/80 border-b border-slate-800 backdrop-blur-md px-6 py-4 sticky top-0 z-30 flex justify-between items-center no-print">
+              <div className="flex items-center space-x-2">
+                <span className="text-2xl">🏢</span>
+                <div>
+                  <h1 className="text-base font-extrabold tracking-tight">Kentiva <span className="text-[10px] bg-indigo-500/25 border border-indigo-500/35 text-indigo-400 px-1.5 py-0.5 rounded-full ml-1">DEMO</span></h1>
+                  <p className="text-[10px] text-slate-400">Teklif Hazırlama Platformu</p>
+                </div>
+              </div>
+              <div className="flex space-x-2">
+                <button onClick={handleReset} className="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-slate-350 text-[11px] font-bold">Demoyu Yükle</button>
+                <button onClick={() => showToast("Hafızaya otomatik kaydedildi!")} className="bg-indigo-600 hover:bg-indigo-500 px-4 py-1.5 rounded-xl text-white text-[11px] font-bold">Değişiklikleri Kaydet</button>
+              </div>
+            </header>
+
+            <main className="flex-1 p-4 md:p-6 space-y-6">
+              <div className="no-print">
+                <SummaryCards stats={stats} />
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start no-print">
+                <div className="lg:col-span-3">
+                  <ProjectSettingsPanel
+                    project={project}
+                    selectedFloorId={selectedFloorId}
+                    onUpdateProject={handleUpdateProject}
+                    onTemplateChange={handleTemplateChange}
+                    onSelectFloor={handleSelectFloor}
+                    onAddFloor={handleAddFloor}
+                    onCopyFloor={handleCopyFloor}
+                    onDeleteFloor={handleDeleteFloor}
+                    onUpdateFloorUnitsCount={handleUpdateFloorUnitsCount}
+                  />
+                </div>
+
+                <div className="lg:col-span-6">
+                  <BuildingCanvas
+                    project={project}
+                    selectedUnitId={selectedUnitId}
+                    onSelectUnit={handleSelectUnit}
+                  />
+                </div>
+
+                <div className="lg:col-span-3">
+                  <UnitEditorPanel
+                    selectedUnit={selectedUnit}
+                    selectedFloorName={selectedFloorName}
+                    onUpdateUnit={handleUpdateUnit}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-6 border-t border-slate-800">
+                <OfferPreview project={project} stats={stats} />
+              </div>
+            </main>
+
+            <footer className="bg-slate-950 border-t border-slate-850 py-4 text-center text-[10px] text-slate-500 no-print">
+              © 2026 Kentiva Proje Geliştirme Platformu.
+            </footer>
+          </div>
+        );
+      };
+
+      // MOUNT THE REACT APPLICATION
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
