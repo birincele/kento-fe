@@ -4,15 +4,24 @@
 
 @layer base {
   body {
+<<<<<<< HEAD
     @apply bg-slate-900 text-slate-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-white;
   }
 }
 
 /* Custom Webkit scrollbar for premium theme styling */
+=======
+    @apply text-brand-navy-950 bg-brand-sand-50 font-sans;
+  }
+}
+
+/* Custom Scrollbar for canvas and details */
+>>>>>>> 38c1e147d611755ffa077acb9b72a4b2091a3065
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+<<<<<<< HEAD
 
 ::-webkit-scrollbar-track {
   background: rgba(30, 41, 59, 0.5);
@@ -73,8 +82,98 @@
   }
 
   /* Print backgrounds of tags/badges */
+=======
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-brand-navy-100 rounded-full hover:bg-brand-navy-200 transition-colors;
+}
+
+/* Dragging visual adjustments */
+.dragging-active {
+  cursor: grabbing !important;
+}
+
+/* Screen style for A4 PDF Pages */
+.pdf-page {
+  width: 210mm;
+  height: 297mm;
+  min-height: 297mm;
+  padding: 16mm;
+  margin: 0 auto;
+  background: white;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+
+/* Print Stylesheet for PDF Output */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    background-color: white !important;
+    color: black !important;
+  }
+
+  /* Reset React root & layout containers for normal block flow in print */
+  #root, 
+  .min-h-screen, 
+  .flex, 
+  .flex-col {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+
+  .pdf-page {
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    padding: 16mm !important;
+    margin: 0 auto !important;
+    background: white !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  .pdf-page:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Force display colors on print */
+>>>>>>> 38c1e147d611755ffa077acb9b72a4b2091a3065
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 }
+<<<<<<< HEAD
+=======
+
+>>>>>>> 38c1e147d611755ffa077acb9b72a4b2091a3065

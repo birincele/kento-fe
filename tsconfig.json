@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "compilerOptions": {
     "target": "ES2020",
     "useDefineForClassFields": true,
@@ -21,4 +22,11 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"]
+=======
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+>>>>>>> 38c1e147d611755ffa077acb9b72a4b2091a3065
 }
